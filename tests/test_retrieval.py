@@ -116,6 +116,7 @@ def test_saved_run_says_what_produced_it(tmp_path, monkeypatch):
     before = settings_of(split="practice", index_name="index-abc")
     assert (before["split"], before["index"], before["all_reports"]) == ("practice", "index-abc", False)
     assert before["questions"] and before["code"] and before["versions"]["pypdf"]
+    assert before["reranker"] and before["reranker_revision"]
     monkeypatch.setattr(retrieval, "RAG", tmp_path / "changed")  # as if the search had been edited
     (tmp_path / "changed").mkdir()
     (tmp_path / "changed" / "index.py").write_text("different")
@@ -147,7 +148,7 @@ def test_index_is_built_once(tmp_path, reports):
     assert again.folder == index.folder and same_ids == ids
 
 
-@pytest.mark.parametrize("change", ["passage limit", "reading", "adding", "storing words", "versions", "reports"])
+@pytest.mark.parametrize("change", ["passage limit", "reading", "models", "adding", "storing words", "versions", "reports"])
 def test_index_is_built_again_when_anything_it_depends_on_changes(tmp_path, reports, monkeypatch, change):
     old, _ = build(tmp_path / "work", reports, FakeEmbedder())
     if change == "passage limit":
@@ -155,6 +156,9 @@ def test_index_is_built_again_when_anything_it_depends_on_changes(tmp_path, repo
     elif change == "reading":
         (tmp_path / "ingest.py").write_text("changed")
         monkeypatch.setattr(build_index.ingest, "__file__", str(tmp_path / "ingest.py"))
+    elif change == "models":
+        (tmp_path / "models.py").write_text("changed")
+        monkeypatch.setattr(build_index.models, "__file__", str(tmp_path / "models.py"))
     elif change == "adding":
         original = ReportIndex.add
 

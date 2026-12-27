@@ -7,9 +7,10 @@ import numpy as np
 import pytest
 
 from rag import keywords
-from rag.index import DEFAULT_METHOD, Hit, ReportIndex, fuse, without_company
+from rag.index import DEFAULT_METHOD, RERANKED, Hit, ReportIndex, fuse, without_company
 from rag.ingest import Passage, ReportError, read_pages
 from tests.fake_embedder import FakeEmbedder
+from tests.fake_reranker import FakeReranker
 from tests.pdfs import make_pdf
 
 # Every page needs about 100 characters, or the report is refused as pictures of text.
@@ -27,7 +28,7 @@ def fails(*args, **kwargs):
 
 @pytest.fixture
 def index(tmp_path):
-    return ReportIndex(tmp_path / "data", FakeEmbedder())
+    return ReportIndex(tmp_path / "data", FakeEmbedder(), FakeReranker())
 
 
 @pytest.fixture
@@ -416,6 +417,33 @@ def test_search_can_use_either_method_or_both(index, acme):
 def test_unknown_method_is_refused(index, acme):
     with pytest.raises(ValueError, match="guess"):
         index.search("debt", [acme.id], 3, "guess")
+
+
+# ---------- re-ranking ----------
+
+def test_reranking_puts_the_best_rated_passage_first(index, acme):
+    assert index.search("cyber risks", [acme.id], 3, "both")[0].page == 2
+    hits = index.search("cyber risks", [acme.id], 2, "reranked")
+    assert hits[0].page == 1 and hits[0].score == 5 and len(hits) == 2  # page 1 mentions factories
+    assert hits[0].score > hits[1].score
+
+
+def test_reranker_reads_only_the_best_few_and_not_the_company_name(index, tmp_path):
+    pages = [f"Debt note {n}." + FILLER for n in range(15)]
+    acme = index.add(make_pdf(tmp_path / "long.pdf", pages), "Acme", 2025)
+    index.search("What is Acme's debt?", [acme.id], 3, "reranked")
+    assert index.reranker.asked == [("What is debt?", RERANKED)] and RERANKED == 10
+
+
+def test_nothing_found_means_nothing_to_rerank(index, acme):
+    assert index.search("", [acme.id], 3, "reranked") == [] and index.search("debt", [], 3, "reranked") == []
+    assert index.reranker.asked == []
+
+
+def test_reranking_without_the_model_is_refused(index, acme):
+    index.reranker = None
+    with pytest.raises(ValueError, match="re-ranker"):
+        index.search("debt", [acme.id], 3, "reranked")
 
 
 # ---------- leaving out the company's name ----------

@@ -15,11 +15,12 @@ from rag.ingest import ReportError, read_pages, split_pages
 from rag.keywords import Hit, PassageStore, Report, useful_words
 from rag.vectors import VectorStore
 
-METHODS = ("keyword", "meaning", "both")
-# Chosen by a rule set before any scores were seen: use both only if that finds more than the better single method.
-# Of 30 questions about one report: keyword 17, meaning 21, both 22. Of 10 comparisons: 6, 7 and 7.
-DEFAULT_METHOD = "both"
+METHODS = ("keyword", "meaning", "both", "reranked")
+# Each step up had to find more than the simpler one before it, by a rule set before its scores were seen.
+# Of 30 questions about one report: keyword 17, meaning 21, both 22, reranked 25. Of 10 comparisons: 6, 7, 7 and 8.
+DEFAULT_METHOD = "reranked"
 CANDIDATES = 20  # taken from each search before combining them
+RERANKED = 10  # read again by the re-ranker. On the practice questions 20 did no better and took twice as long
 LEGAL_ENDINGS = {"inc", "corp", "corporation", "co", "company", "plc", "ltd", "limited", "holdings", "group"}
 
 
@@ -58,9 +59,10 @@ def fuse(rankings: list[list[Hit]], limit: int, k: int = 60) -> list[Hit]:
 
 
 class ReportIndex:
-    def __init__(self, folder: Path, embedder):
+    def __init__(self, folder: Path, embedder, reranker=None):
         self.folder = Path(folder)
         self.embedder = embedder
+        self.reranker = reranker
         (self.folder / "index").mkdir(parents=True, exist_ok=True)
         (self.folder / "documents").mkdir(exist_ok=True)
         self.passages = PassageStore(self.folder / "index" / "reports.db")
@@ -112,7 +114,19 @@ class ReportIndex:
         if method == "both":
             return fuse([self.search_keywords(question, report_ids, CANDIDATES),
                          self.search_meaning(question, report_ids, CANDIDATES)], limit)
+        if method == "reranked":
+            return self._rerank(question, report_ids, limit)
         raise ValueError(f"Unknown search method: {method}")
+
+    def _rerank(self, question: str, report_ids: list[int], limit: int) -> list[Hit]:
+        if self.reranker is None:
+            raise ValueError("This index was opened without a re-ranker")
+        hits = self.search(question, report_ids, RERANKED, "both")
+        if not hits:
+            return []
+        scores = self.reranker.rate(self.topic(question, report_ids), [hit.text for hit in hits])
+        rated = [replace(hit, score=float(score)) for hit, score in zip(hits, scores)]
+        return sorted(rated, key=lambda hit: hit.score, reverse=True)[:limit]
 
     def search_keywords(self, question: str, report_ids: list[int], limit: int) -> list[Hit]:
         self._check(report_ids)

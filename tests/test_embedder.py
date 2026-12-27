@@ -2,7 +2,7 @@ import numpy as np
 import pytest
 
 from rag import embedder as embedder_module
-from rag.embedder import DOWNLOAD, Embedder
+from rag.embedder import Embedder
 from rag.ingest import ReportError
 from tests.fake_embedder import FakeEmbedder
 
@@ -11,8 +11,8 @@ from tests.fake_embedder import FakeEmbedder
 def embedder():
     try:
         return Embedder()
-    except ReportError:
-        pytest.skip(f"The embedding model isn't on this PC. To download it: {DOWNLOAD}")
+    except ReportError as e:
+        pytest.skip(str(e))
 
 
 def test_meaning_beats_shared_words(embedder):

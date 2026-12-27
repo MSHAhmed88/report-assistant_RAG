@@ -14,6 +14,7 @@ from statistics import median
 from evals.build_index import build, settings
 from evals.questions import SPLITS, Expected, Question, contains, load_questions
 from evals.reports import FOLDER, fingerprint
+from rag import reranker
 from rag.index import METHODS, Hit, ReportIndex
 
 RESULTS = FOLDER / "results"
@@ -71,7 +72,8 @@ def run(index: ReportIndex, questions: list[Question], ids: dict[str, int], meth
             hits = find(index, q, ids, method, all_reports)
             seconds = time.perf_counter() - start
             found = is_found(q, hits, ids)
-            places = [{"report": names[h.report_id], "page": h.page, "passage": h.passage_id, "score": round(h.score, 4)} for h in hits]
+            places = [{"report": names[h.report_id], "page": h.page, "passage": h.passage_id,
+                       "score": round(h.score, 4)} for h in hits]
             answers.append({"id": q.id, "kind": q.kind, "split": q.split, "method": method, "found": found,
                             "answered": is_answered(q, hits, ids), "seconds": round(seconds, 4), "hits": places})
             if found is False:
@@ -88,7 +90,8 @@ def run(index: ReportIndex, questions: list[Question], ids: dict[str, int], meth
 def describe(index_name: str | None) -> dict:
     """What produced a set of results, so that two versions of the search can't be confused."""
     code = "".join(fingerprint(file) for file in sorted(RAG.glob("*.py")))
-    return {**settings(), "index": index_name, "code": hashlib.sha256(code.encode()).hexdigest()[:12],
+    return {**settings(), "reranker": reranker.MODEL, "reranker_revision": reranker.REVISION,
+            "index": index_name, "code": hashlib.sha256(code.encode()).hexdigest()[:12],
             "questions": fingerprint(FOLDER / "retrieval.toml")[:12]}
 
 

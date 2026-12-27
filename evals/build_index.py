@@ -10,10 +10,11 @@ from importlib.metadata import version
 from pathlib import Path
 
 from evals.reports import WORKSPACE, PublicReport, check_download, fingerprint, load_reports
-from rag import embedder as embedder_module, ingest, keywords
+from rag import embedder as embedder_module, ingest, keywords, models
 from rag.embedder import MODEL, REVISION, Embedder
 from rag.index import ReportIndex
 from rag.ingest import LIMIT, OVERLAP
+from rag.reranker import Reranker
 from rag.vectors import VectorStore
 
 
@@ -30,20 +31,21 @@ def versions() -> dict[str, str]:
 
 def _code() -> list[str]:
     """The code that reads and stores reports. Searching is left out, because it doesn't change what is stored."""
-    return [fingerprint(Path(ingest.__file__)), fingerprint(Path(embedder_module.__file__)), keywords.TABLES,
+    return [*(fingerprint(Path(module.__file__)) for module in (ingest, embedder_module, models)), keywords.TABLES,
             *(inspect.getsource(part) for part in (ReportIndex.add, keywords.PassageStore.add,
                                                    VectorStore.__init__, VectorStore.add))]
 
 
 def build(folder: Path = WORKSPACE, reports: list[PublicReport] | None = None,
-          embedder=None) -> tuple[ReportIndex, dict[str, int]]:
+          embedder=None, reranker=None) -> tuple[ReportIndex, dict[str, int]]:
     """Open the index, and the id each report has in it. Built first if anything it depends on has changed."""
     reports = load_reports() if reports is None else reports
-    embedder = embedder or Embedder()
+    if embedder is None:
+        embedder, reranker = Embedder(), Reranker()
     everything = json.dumps([settings(), _code(), [(r.id, r.company, r.year, r.sha256) for r in reports]])
     name = f"index-{hashlib.sha256(everything.encode()).hexdigest()[:12]}"
     for finished in folder.glob(f"{name}-*/ids.json"):  # written last, so a half-built index is never used
-        return ReportIndex(finished.parent, embedder), json.loads(finished.read_text(encoding="utf-8"))
+        return ReportIndex(finished.parent, embedder, reranker), json.loads(finished.read_text(encoding="utf-8"))
 
     for report in reports:
         check_download(report)
@@ -51,7 +53,7 @@ def build(folder: Path = WORKSPACE, reports: list[PublicReport] | None = None,
         shutil.rmtree(old)
     # A new name each time, because ChromaDB can't reopen a folder that was deleted while the program was running
     current = folder / f"{name}-{time.time_ns()}"
-    index, ids = ReportIndex(current, embedder), {}
+    index, ids = ReportIndex(current, embedder, reranker), {}
     for report in reports:
         start = time.perf_counter()
         ids[report.id] = index.add(report.pdf, report.company, report.year).id
