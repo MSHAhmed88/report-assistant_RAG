@@ -162,6 +162,15 @@ The user chooses the companies and approves the test questions, because they wil
 7. The final evaluation evidence is published in `evals/published/`.
 8. Langfuse Cloud is used for test runs and traces. The rule that nothing leaves this PC is dropped.
 
+## Agreed before stage 2, after a trial with Qwen
+
+1. The user gives each answer two marks: whether the cited passage supports it (80%), and whether it correctly answers the question (28 of the 40 with an answer).
+2. The target for wrong refusals stays at 4 of 40, but it will probably be missed: the search finds no answer for 8 of the 40, and an honest assistant should refuse those.
+   The results show how many refusals happened when the answer was in the passages, and when it wasn't.
+3. Code refuses only questions that have nothing to do with the reports. Search scores can't tell when an answer is missing, so Qwen makes every other refusal.
+4. Eight more practice questions with no answer are added, for tuning refusals.
+5. Every figure in an answer is looked for in the passages, and a question can be asked from the command line before the page exists.
+
 ## Left to the builder
 
 Passage overlap, the prompt's wording, the "close enough" limit, page layout (following the chatbot's style), and the name of the start script.
