@@ -23,6 +23,7 @@ from rag.ingest import ReportError
 
 RESULTS = FOLDER / "results"
 RAG = FOLDER.parent / "rag"
+SEARCH_CODE = ("__init__", "embedder", "index", "ingest", "keywords", "models", "reranker", "vectors")
 PASSAGES = 3  # given to the language model for each question
 EACH_REPORT = 2  # for a comparison, so that neither report is crowded out
 
@@ -93,7 +94,7 @@ def run(index: ReportIndex, questions: list[Question], ids: dict[str, int], meth
 
 def describe(index_name: str | None) -> dict:
     """What produced a set of results, so that two versions of the search can't be confused."""
-    code = "".join(_meaning(file) for file in sorted(RAG.glob("*.py")))
+    code = "".join(_meaning(RAG / f"{name}.py") for name in SEARCH_CODE if (RAG / f"{name}.py").exists())
     return {**settings(), "reranker": reranker.MODEL, "reranker_revision": reranker.REVISION,
             "passages": PASSAGES, "each_report": EACH_REPORT,
             "sqlite": keywords.sqlite3.sqlite_version, "python": platform.python_version(),

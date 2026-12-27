@@ -1,4 +1,5 @@
 import json
+import shutil
 import time
 
 import pytest
@@ -149,6 +150,21 @@ def test_only_runs_of_the_test_questions_are_copied(tmp_path, monkeypatch, optio
     monkeypatch.setattr("sys.argv", ["retrieval", *options])
     retrieval.main()
     assert calls == [(True, label) for label in copied]
+
+
+def test_only_the_search_code_is_in_the_fingerprint(tmp_path, monkeypatch):
+    """The code that writes answers can't change what is found, so it must not make old search results look outdated."""
+    shutil.copytree(retrieval.RAG, tmp_path / "rag")
+    monkeypatch.setattr(retrieval, "RAG", tmp_path / "rag")
+    before = retrieval.describe(None)["code"]
+    (tmp_path / "rag" / "answer.py").write_text("PROMPT = 'changed'")
+    assert retrieval.describe(None)["code"] == before
+    for name in ("embedder", "index", "ingest", "keywords", "models", "reranker", "vectors"):
+        file = tmp_path / "rag" / f"{name}.py"
+        original = file.read_text()
+        file.write_text(original + "\nCHANGED = 1\n")
+        assert retrieval.describe(None)["code"] != before, name
+        file.write_text(original)
 
 
 @pytest.mark.parametrize("setting", ["PASSAGES", "EACH_REPORT"])
