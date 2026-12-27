@@ -1,0 +1,23 @@
+# Public annual reports (Form 10-K) used for testing. Save each PDF as evals/workspace/documents/<id>.pdf
+# The year is the company's fiscal year: Nvidia's ends in late January.
+
+[[report]]
+id = "nvidia-2026"
+company = "Nvidia"
+year = 2026
+url = "https://s201.q4cdn.com/141608511/files/doc_financials/2026/q4/10K-NVDA.pdf"
+sha256 = "a056b59e4170c0123217a8e861a39af4a4a48d2df0d27b641017a618a280a396"
+
+[[report]]
+id = "nvidia-2025"
+company = "Nvidia"
+year = 2025
+url = "https://s201.q4cdn.com/141608511/files/doc_financials/2025/q4/177440d5-3b32-4185-8cc8-95500a9dc783.pdf"
+sha256 = "b67bd67a64488a54886de001c788bc5059a965fc6ef5b4d8b71624951e13df8e"
+
+[[report]]
+id = "nvidia-2024"
+company = "Nvidia"
+year = 2024
+url = "https://s201.q4cdn.com/141608511/files/doc_financials/2024/q4/1cbe8fe7-e08a-46e3-8dcc-b429fc06c1a4.pdf"
+sha256 = "536f66d7f1c3413abbf643e0a02bd0aab65639116fe630225f3f93529244658b"
