@@ -1,0 +1,619 @@
+# The 62 questions used to test the search. They were agreed before the search was built.
+# test: used for the published scores. Change one only to correct a mistake, and say so in the commit message.
+# practice: used while building, so that the search is never adjusted to suit the test questions.
+# pages: PDF page numbers, counted from 1. Each page listed holds the full answer, so finding any one of them counts.
+# quote: a few words that are on every page listed. "python -m evals.questions" checks them against the PDFs.
+
+
+# ---------- test: single ----------
+
+[[question]]
+id = "nv24-staff-leaving"
+kind = "single"
+split = "test"
+question = "What share of Nvidia's workers left during the year?"
+reports = ["nvidia-2024"]
+expected = [
+  { report = "nvidia-2024", pages = [11], quote = "overall turnover rate was 2.7%" },
+]
+
+[[question]]
+id = "nv24-restricted-chips"
+kind = "single"
+split = "test"
+question = "Which products were caught by the October 2023 export licensing rules?"
+reports = ["nvidia-2024"]
+expected = [
+  { report = "nvidia-2024", pages = [10, 26, 35], quote = "A100, A800, H100, H800, L4, L40, L40S and RTX 4090" },
+]
+
+[[question]]
+id = "nv24-equipment-life"
+kind = "single"
+split = "test"
+question = "Did Nvidia change how long it expects its own computers to last?"
+reports = ["nvidia-2024"]
+expected = [
+  { report = "nvidia-2024", pages = [38, 55], quote = "server, storage, and network equipment from three" },
+]
+
+[[question]]
+id = "nv24-home-working"
+kind = "single"
+split = "test"
+question = "Can Nvidia's staff do their jobs from home?"
+reports = ["nvidia-2024"]
+expected = [
+  { report = "nvidia-2024", pages = [12], quote = "want the ability to work from home under certain conditions" },
+]
+
+[[question]]
+id = "nv24-crypto"
+kind = "single"
+split = "test"
+question = "How does digital currency mining affect demand for Nvidia's graphics cards?"
+reports = ["nvidia-2024"]
+expected = [
+  { report = "nvidia-2024", pages = [17], quote = "mining digital currencies, such as Ethereum" },
+]
+
+[[question]]
+id = "nv24-warranty"
+kind = "single"
+split = "test"
+question = "How long does Nvidia promise to fix or replace faulty products?"
+reports = ["nvidia-2024"]
+expected = [
+  { report = "nvidia-2024", pages = [56], quote = "ranging from one to three years" },
+]
+
+[[question]]
+id = "nv25-stock-split"
+kind = "single"
+split = "test"
+question = "When did Nvidia split its shares, and by how much?"
+reports = ["nvidia-2025"]
+expected = [
+  { report = "nvidia-2025", pages = [33, 57, 114], quote = "stock split" },
+]
+
+[[question]]
+id = "nv25-blackwell-margin"
+kind = "single"
+split = "test"
+question = "What hurt Nvidia's gross margin in the second quarter of fiscal 2025?"
+reports = ["nvidia-2025"]
+expected = [
+  { report = "nvidia-2025", pages = [17], quote = "inventory provisions for low-yielding Blackwell material" },
+]
+
+[[question]]
+id = "nv25-memory-suppliers"
+kind = "single"
+split = "test"
+question = "Which companies does Nvidia buy memory from?"
+reports = ["nvidia-2025"]
+expected = [
+  { report = "nvidia-2025", pages = [9], quote = "We purchase memory from SK Hynix" },
+]
+
+[[question]]
+id = "nv25-israel"
+kind = "single"
+split = "test"
+question = "How has the war affected Nvidia's team in Israel?"
+reports = ["nvidia-2025"]
+expected = [
+  { report = "nvidia-2025", pages = [22, 38], quote = "on active military duty for" },
+]
+
+[[question]]
+id = "nv25-shareholder-lawsuit"
+kind = "single"
+split = "test"
+question = "What are investors suing Nvidia over?"
+reports = ["nvidia-2025"]
+expected = [
+  { report = "nvidia-2025", pages = [32, 73, 74], quote = "channel inventory and the impact of cryptocurrency mining on GPU demand" },
+]
+
+[[question]]
+id = "nv26-h20-stock"
+kind = "single"
+split = "test"
+question = "Why was Nvidia left with H20 chips it could not sell?"
+reports = ["nvidia-2026"]
+expected = [
+  { report = "nvidia-2026", pages = [10, 26, 36], quote = "as the demand for H20" },
+]
+
+[[question]]
+id = "nv26-groq"
+kind = "single"
+split = "test"
+question = "What did Nvidia get from its deal with Groq?"
+reports = ["nvidia-2026"]
+expected = [
+  { report = "nvidia-2026", pages = [61], quote = "No customer contracts, existing products, or equity interests were purchased" },
+]
+
+[[question]]
+id = "nv26-biggest-buyers"
+kind = "single"
+split = "test"
+question = "How much does Nvidia rely on its largest buyers?"
+reports = ["nvidia-2026"]
+expected = [
+  { report = "nvidia-2026", pages = [23, 41, 78], quote = "sales to one direct customer represented 22% of total revenue" },
+]
+
+[[question]]
+id = "nv26-staff-recommendations"
+kind = "single"
+split = "test"
+question = "How many new hires were recommended by people already working there?"
+reports = ["nvidia-2026"]
+expected = [
+  { report = "nvidia-2026", pages = [11], quote = "over 40 percent of our new hires" },
+]
+
+[[question]]
+id = "nv26-china-ruling"
+kind = "single"
+split = "test"
+question = "What did China's competition authority decide about Nvidia?"
+reports = ["nvidia-2026"]
+expected = [
+  { report = "nvidia-2026", pages = [26], quote = "discriminated unfairly against customers in the China market" },
+]
+
+[[question]]
+id = "ms24-activision"
+kind = "single"
+split = "test"
+question = "What did Microsoft hope to gain by buying Activision Blizzard?"
+reports = ["microsoft-2024"]
+expected = [
+  { report = "microsoft-2024", pages = [76], quote = "accelerate the growth in our gaming business" },
+]
+
+[[question]]
+id = "ms24-email-attack"
+kind = "single"
+split = "test"
+question = "How did attackers get into Microsoft's email accounts?"
+reports = ["microsoft-2024"]
+expected = [
+  { report = "microsoft-2024", pages = [23], quote = "password spray attack to compromise a legacy test account" },
+]
+
+[[question]]
+id = "ms24-headquarters-land"
+kind = "single"
+split = "test"
+question = "How much land does Microsoft own at its headquarters?"
+reports = ["microsoft-2024"]
+expected = [
+  { report = "microsoft-2024", pages = [36], quote = "530 acres of land we own" },
+]
+
+[[question]]
+id = "ms24-best-quarter"
+kind = "single"
+split = "test"
+question = "At what time of year does Microsoft bring in the most money, and why?"
+reports = ["microsoft-2024"]
+expected = [
+  { report = "microsoft-2024", pages = [40], quote = "Fourth quarter revenue is driven by a higher volume" },
+]
+
+[[question]]
+id = "ms24-tax-dispute"
+kind = "single"
+split = "test"
+question = "How much extra money do the American tax authorities want from Microsoft?"
+reports = ["microsoft-2024"]
+expected = [
+  { report = "microsoft-2024", pages = [31, 47, 84], quote = "additional tax payment of $28.9 billion" },
+]
+
+[[question]]
+id = "ms25-openai-benefits"
+kind = "single"
+split = "test"
+question = "What does Microsoft get out of its partnership with OpenAI?"
+reports = ["microsoft-2025"]
+expected = [
+  { report = "microsoft-2025", pages = [35], quote = "reciprocal revenue-sharing arrangements" },
+]
+
+[[question]]
+id = "ms25-hacking-groups"
+kind = "single"
+split = "test"
+question = "How many hacking groups does Microsoft keep watch on?"
+reports = ["microsoft-2025"]
+expected = [
+  { report = "microsoft-2025", pages = [30], quote = "over 1,500 unique threat actors" },
+]
+
+[[question]]
+id = "ms25-linkedin-fine"
+kind = "single"
+split = "test"
+question = "Why was LinkedIn punished by a European privacy watchdog?"
+reports = ["microsoft-2025"]
+expected = [
+  { report = "microsoft-2025", pages = [78], quote = "final decision alleging GDPR violations" },
+]
+
+[[question]]
+id = "ms25-datacenter-needs"
+kind = "single"
+split = "test"
+question = "What do Microsoft's datacenters depend on?"
+reports = ["microsoft-2025"]
+expected = [
+  { report = "microsoft-2025", pages = [10, 23, 36], quote = "permitted and buildable land, predictable energy" },
+]
+
+[[question]]
+id = "ms25-auditor"
+kind = "single"
+split = "test"
+question = "How long has the same accountancy firm checked Microsoft's books?"
+reports = ["microsoft-2025"]
+expected = [
+  { report = "microsoft-2025", pages = [88], quote = "auditor since 1983" },
+]
+
+[[question]]
+id = "ms26-climate-goals"
+kind = "single"
+split = "test"
+question = "Why might Microsoft miss its climate targets?"
+reports = ["microsoft-2026"]
+expected = [
+  { report = "microsoft-2026", pages = [25], quote = "making it harder to meet these goals" },
+]
+
+[[question]]
+id = "ms26-openai-stake"
+kind = "single"
+split = "test"
+question = "What share of OpenAI does Microsoft hold?"
+reports = ["microsoft-2026"]
+expected = [
+  { report = "microsoft-2026", pages = [60], quote = "approximate 25% interest" },
+]
+
+[[question]]
+id = "ms26-buyback-left"
+kind = "single"
+split = "test"
+question = "How much of Microsoft's share repurchase programme is left to spend?"
+reports = ["microsoft-2026"]
+expected = [
+  { report = "microsoft-2026", pages = [44, 79], quote = "$40.6 billion remained" },
+]
+
+[[question]]
+id = "ms26-staff-abroad"
+kind = "single"
+split = "test"
+question = "How many people work for Microsoft outside America?"
+reports = ["microsoft-2026"]
+expected = [
+  { report = "microsoft-2026", pages = [9], quote = "102,000 internationally" },
+]
+
+
+# ---------- test: comparison ----------
+
+[[question]]
+id = "nv-staff-numbers"
+kind = "comparison"
+split = "test"
+question = "How did Nvidia's number of employees change?"
+reports = ["nvidia-2024", "nvidia-2026"]
+expected = [
+  { report = "nvidia-2024", pages = [11], quote = "approximately 29,600 employees" },
+  { report = "nvidia-2026", pages = [11], quote = "approximately 42,000 employees" },
+]
+
+[[question]]
+id = "nv-turnover"
+kind = "comparison"
+split = "test"
+question = "Did more people leave Nvidia than the year before?"
+reports = ["nvidia-2025", "nvidia-2026"]
+expected = [
+  { report = "nvidia-2025", pages = [12], quote = "overall turnover rate was 2.5%" },
+  { report = "nvidia-2026", pages = [11], quote = "our turnover rate was 3.7" },
+]
+
+[[question]]
+id = "nv-buyback-left"
+kind = "comparison"
+split = "test"
+question = "How much more stock was Nvidia allowed to buy back?"
+reports = ["nvidia-2025", "nvidia-2026"]
+expected = [
+  { report = "nvidia-2025", pages = [33, 44, 77], quote = "repurchase up to $38.7 billion" },
+  { report = "nvidia-2026", pages = [33, 43, 76], quote = "repurchase up to $58.5 billion" },
+]
+
+[[question]]
+id = "nv-israel-staff"
+kind = "comparison"
+split = "test"
+question = "How did the number of Nvidia employees in Israel change?"
+reports = ["nvidia-2024", "nvidia-2025"]
+expected = [
+  { report = "nvidia-2024", pages = [22, 35], quote = "approximately 3,700 employees" },
+  { report = "nvidia-2025", pages = [22, 38], quote = "approximately 4,700 employees" },
+]
+
+[[question]]
+id = "ms-threat-groups"
+kind = "comparison"
+split = "test"
+question = "How did the number of threat actors Microsoft tracks change?"
+reports = ["microsoft-2024", "microsoft-2025"]
+expected = [
+  { report = "microsoft-2024", pages = [34], quote = "over 300 unique threat actors" },
+  { report = "microsoft-2025", pages = [30], quote = "over 1,500 unique threat actors" },
+]
+
+[[question]]
+id = "ms-openai-rights"
+kind = "comparison"
+split = "test"
+question = "What rights does Microsoft have to OpenAI's technology?"
+reports = ["microsoft-2025", "microsoft-2026"]
+expected = [
+  { report = "microsoft-2025", pages = [35], quote = "We hold rights to OpenAI" },
+  { report = "microsoft-2026", pages = [34], quote = "We hold rights to OpenAI" },
+]
+
+[[question]]
+id = "ms-headquarters-land"
+kind = "comparison"
+split = "test"
+question = "Did the amount of land Microsoft owns at its headquarters change?"
+reports = ["microsoft-2024", "microsoft-2026"]
+expected = [
+  { report = "microsoft-2024", pages = [36], quote = "530 acres of land we own" },
+  { report = "microsoft-2026", pages = [31], quote = "520 acres of land we own" },
+]
+
+[[question]]
+id = "both-auditor"
+kind = "comparison"
+split = "test"
+question = "Which company has kept the same auditor for longer?"
+reports = ["nvidia-2025", "microsoft-2025"]
+expected = [
+  { report = "nvidia-2025", pages = [51], quote = "auditor since 2004" },
+  { report = "microsoft-2025", pages = [88], quote = "auditor since 1983" },
+]
+
+[[question]]
+id = "both-flexible-work"
+kind = "comparison"
+split = "test"
+question = "What does each company say about flexible or hybrid working?"
+reports = ["nvidia-2024", "microsoft-2024"]
+expected = [
+  { report = "nvidia-2024", pages = [12], quote = "We support a flexible work environment" },
+  { report = "microsoft-2024", pages = [8], quote = "Hybrid Workplace Flexibility guidance" },
+]
+
+[[question]]
+id = "both-disasters"
+kind = "comparison"
+split = "test"
+question = "Which natural disasters could disrupt each company's headquarters?"
+reports = ["nvidia-2026", "microsoft-2026"]
+expected = [
+  { report = "nvidia-2026", pages = [21], quote = "natural disasters such as earthquakes, wildfires" },
+  { report = "microsoft-2026", pages = [27], quote = "major earthquake, weather event" },
+]
+
+
+# ---------- test: unanswerable ----------
+
+[[question]]
+id = "no-ms26-water"
+kind = "unanswerable"
+split = "test"
+question = "How many litres of water did Microsoft's datacenters use?"
+reports = ["microsoft-2026"]
+
+[[question]]
+id = "no-nv26-units"
+kind = "unanswerable"
+split = "test"
+question = "How many graphics chips did Nvidia sell during the year?"
+reports = ["nvidia-2026"]
+
+[[question]]
+id = "no-ms25-ceo-pay"
+kind = "unanswerable"
+split = "test"
+question = "How much was Satya Nadella paid this year?"
+reports = ["microsoft-2025"]
+
+[[question]]
+id = "no-nv25-salary"
+kind = "unanswerable"
+split = "test"
+question = "What is the average salary at Nvidia?"
+reports = ["nvidia-2025"]
+
+[[question]]
+id = "no-ms24-game-pass"
+kind = "unanswerable"
+split = "test"
+question = "How many people subscribe to Xbox Game Pass?"
+reports = ["microsoft-2024"]
+
+[[question]]
+id = "no-nv26-women"
+kind = "unanswerable"
+split = "test"
+question = "What proportion of Nvidia's staff are women?"
+reports = ["nvidia-2026"]
+
+[[question]]
+id = "no-ms26-injuries"
+kind = "unanswerable"
+split = "test"
+question = "How many Microsoft employees were injured at work?"
+reports = ["microsoft-2026"]
+
+[[question]]
+id = "no-ms25-lobbying"
+kind = "unanswerable"
+split = "test"
+question = "How much did Microsoft spend on lobbying politicians?"
+reports = ["microsoft-2025"]
+
+[[question]]
+id = "no-nv24-price"
+kind = "unanswerable"
+split = "test"
+question = "How much does one H100 cost to buy?"
+reports = ["nvidia-2024"]
+
+[[question]]
+id = "no-nv25-successor"
+kind = "unanswerable"
+split = "test"
+question = "Who will take over from Jensen Huang when he steps down?"
+reports = ["nvidia-2025"]
+
+
+# ---------- practice: single ----------
+
+[[question]]
+id = "practice-nv24-women"
+kind = "single"
+split = "practice"
+question = "What proportion of Nvidia's staff are women?"
+reports = ["nvidia-2024"]
+expected = [
+  { report = "nvidia-2024", pages = [12], quote = "79% male, 20% female" },
+]
+
+[[question]]
+id = "practice-nv24-gaming-season"
+kind = "single"
+split = "practice"
+question = "When in the year do Nvidia's gaming products sell best?"
+reports = ["nvidia-2024"]
+expected = [
+  { report = "nvidia-2024", pages = [8], quote = "stronger revenue in the second half of our fiscal year" },
+]
+
+[[question]]
+id = "practice-nv25-patents"
+kind = "single"
+split = "practice"
+question = "When do Nvidia's current patents run out?"
+reports = ["nvidia-2025"]
+expected = [
+  { report = "nvidia-2025", pages = [9], quote = "expiration dates from February 2025 to June 2045" },
+]
+
+[[question]]
+id = "practice-nv26-guarantees"
+kind = "single"
+split = "practice"
+question = "What promises has Nvidia made about its partners' building leases?"
+reports = ["nvidia-2026"]
+expected = [
+  { report = "nvidia-2026", pages = [37, 69], quote = "$3.5 billion" },
+]
+
+[[question]]
+id = "practice-ms24-patents"
+kind = "single"
+split = "practice"
+question = "How many patents does Microsoft have?"
+reports = ["microsoft-2024"]
+expected = [
+  { report = "microsoft-2024", pages = [15], quote = "over 63,000 U.S. and international patents" },
+]
+
+[[question]]
+id = "practice-ms25-seattle"
+kind = "single"
+split = "practice"
+question = "What makes Microsoft's home region risky for its business?"
+reports = ["microsoft-2025"]
+expected = [
+  { report = "microsoft-2025", pages = [28], quote = "Seattle, Washington area" },
+]
+
+[[question]]
+id = "practice-ms26-future-leases"
+kind = "single"
+split = "practice"
+question = "How much is Microsoft committed to pay for datacenter leases that have not started?"
+reports = ["microsoft-2026"]
+expected = [
+  { report = "microsoft-2026", pages = [78], quote = "not yet commenced of $329.1 billion" },
+]
+
+[[question]]
+id = "practice-ms26-advertising"
+kind = "single"
+split = "practice"
+question = "How much did Microsoft spend on advertising?"
+reports = ["microsoft-2026"]
+expected = [
+  { report = "microsoft-2026", pages = [58], quote = "Advertising expense was $2.7 billion" },
+]
+
+
+# ---------- practice: comparison ----------
+
+[[question]]
+id = "practice-nv-warranty"
+kind = "comparison"
+split = "practice"
+question = "Did the length of Nvidia's product warranty change?"
+reports = ["nvidia-2024", "nvidia-2026"]
+expected = [
+  { report = "nvidia-2024", pages = [56], quote = "ranging from one to three years" },
+  { report = "nvidia-2026", pages = [57], quote = "ranging from one to three years" },
+]
+
+[[question]]
+id = "practice-ms-staff-numbers"
+kind = "comparison"
+split = "practice"
+question = "How did Microsoft's number of employees change?"
+reports = ["microsoft-2025", "microsoft-2026"]
+expected = [
+  { report = "microsoft-2025", pages = [9], quote = "approximately 228,000 people" },
+  { report = "microsoft-2026", pages = [9], quote = "approximately 223,000 people" },
+]
+
+
+# ---------- practice: unanswerable ----------
+
+[[question]]
+id = "practice-no-nv25-electricity"
+kind = "unanswerable"
+split = "practice"
+question = "How much electricity did Nvidia use in the year?"
+reports = ["nvidia-2025"]
+
+[[question]]
+id = "practice-no-ms24-cancellations"
+kind = "unanswerable"
+split = "practice"
+question = "How many customers cancelled Microsoft 365?"
+reports = ["microsoft-2024"]
