@@ -1,6 +1,6 @@
 # Report Assistant
 
-**Status:** design approved on 27 December 2026. Nothing here is built yet.
+**Status:** design approved on 27 December 2026. The search (tasks F and G) is built and [measured](report-assistant-results.md). Answers and the page are not built yet.
 
 ## 1. Overview
 

@@ -1,0 +1,31 @@
+{
+ "time": "2026-12-27T19:27:37",
+ "settings": {
+  "model": "BAAI/bge-small-en-v1.5",
+  "model_revision": "5c38ec7c405ec4b44b94cc5a9bb96e735b38267a",
+  "passage_limit": 250,
+  "overlap": 40,
+  "versions": {
+   "pypdf": "7.4.2",
+   "tokenizers": "1.0.1",
+   "onnxruntime": "1.32.0",
+   "chromadb": "1.5.9",
+   "numpy": "2.5.5"
+  },
+  "reranker": "cross-encoder/ms-marco-MiniLM-L6-v2",
+  "reranker_revision": "233902d25c440f23af6f7d6e94d2946bac0bee0a",
+  "index": "index-c4397b4dd21e-1798387510175473640",
+  "code": "b2d2199d5a0e",
+  "questions": "88d414eb44da"
+ },
+ "questions": 30,
+ "overlap": 1.0,
+ "ChromaDB": {
+  "found": 21,
+  "milliseconds": 12.1
+ },
+ "exact": {
+  "found": 21,
+  "milliseconds": 0.2
+ }
+}

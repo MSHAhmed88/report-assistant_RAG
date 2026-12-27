@@ -1,6 +1,7 @@
 # Report Assistant - design (approved 2026-12-27)
 
 **Changed since approval, at the user's request:** ChromaDB is a working part of the app, and the project has its own repo.
+A re-ranker (`rag/reranker.py`) now rereads the best 10 passages, and the company's name is left out of the search text. [The results](../../report-assistant-results.md) explain why.
 
 Builds on [the brief](../../brief.md), which holds the full task list, targets and risks.
 Where the two differ, this document wins. Changes from the brief are listed at the end.

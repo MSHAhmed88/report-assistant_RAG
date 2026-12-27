@@ -1,0 +1,4553 @@
+{
+ "time": "2026-12-27T15:42:21",
+ "settings": {
+  "model": "BAAI/bge-small-en-v1.5",
+  "model_revision": "5c38ec7c405ec4b44b94cc5a9bb96e735b38267a",
+  "passage_limit": 250,
+  "overlap": 40,
+  "versions": {
+   "pypdf": "7.4.2",
+   "tokenizers": "1.0.1",
+   "onnxruntime": "1.32.0",
+   "chromadb": "1.5.9",
+   "numpy": "2.5.5"
+  },
+  "index": "index-e48815b0f512-1798385842944290904",
+  "code": "d31e81663a55",
+  "questions": "793a68a05d45",
+  "split": "test",
+  "all_reports": false
+ },
+ "answers": [
+  {
+   "id": "nv24-staff-leaving",
+   "kind": "single",
+   "split": "test",
+   "method": "keyword",
+   "found": false,
+   "answered": false,
+   "seconds": 0.1321,
+   "hits": [
+    {
+     "report": "nvidia-2024",
+     "page": 77,
+     "passage": 1244,
+     "score": 7.7553
+    },
+    {
+     "report": "nvidia-2024",
+     "page": 32,
+     "passage": 1081,
+     "score": 7.6956
+    },
+    {
+     "report": "nvidia-2024",
+     "page": 63,
+     "passage": 1195,
+     "score": 7.6702
+    }
+   ]
+  },
+  {
+   "id": "nv24-restricted-chips",
+   "kind": "single",
+   "split": "test",
+   "method": "keyword",
+   "found": true,
+   "answered": true,
+   "seconds": 0.1441,
+   "hits": [
+    {
+     "report": "nvidia-2024",
+     "page": 10,
+     "passage": 960,
+     "score": 17.9473
+    },
+    {
+     "report": "nvidia-2024",
+     "page": 10,
+     "passage": 959,
+     "score": 17.472
+    },
+    {
+     "report": "nvidia-2024",
+     "page": 35,
+     "passage": 1089,
+     "score": 16.1946
+    }
+   ]
+  },
+  {
+   "id": "nv24-equipment-life",
+   "kind": "single",
+   "split": "test",
+   "method": "keyword",
+   "found": true,
+   "answered": false,
+   "seconds": 0.1668,
+   "hits": [
+    {
+     "report": "nvidia-2024",
+     "page": 55,
+     "passage": 1160,
+     "score": 10.0264
+    },
+    {
+     "report": "nvidia-2024",
+     "page": 27,
+     "passage": 1048,
+     "score": 8.2941
+    },
+    {
+     "report": "nvidia-2024",
+     "page": 7,
+     "passage": 946,
+     "score": 8.0064
+    }
+   ]
+  },
+  {
+   "id": "nv24-home-working",
+   "kind": "single",
+   "split": "test",
+   "method": "keyword",
+   "found": true,
+   "answered": true,
+   "seconds": 0.0657,
+   "hits": [
+    {
+     "report": "nvidia-2024",
+     "page": 12,
+     "passage": 971,
+     "score": 7.4615
+    },
+    {
+     "report": "nvidia-2024",
+     "page": 90,
+     "passage": 1280,
+     "score": 7.374
+    },
+    {
+     "report": "nvidia-2024",
+     "page": 91,
+     "passage": 1282,
+     "score": 7.337
+    }
+   ]
+  },
+  {
+   "id": "nv24-crypto",
+   "kind": "single",
+   "split": "test",
+   "method": "keyword",
+   "found": true,
+   "answered": true,
+   "seconds": 0.1212,
+   "hits": [
+    {
+     "report": "nvidia-2024",
+     "page": 17,
+     "passage": 996,
+     "score": 17.7052
+    },
+    {
+     "report": "nvidia-2024",
+     "page": 17,
+     "passage": 995,
+     "score": 13.7907
+    },
+    {
+     "report": "nvidia-2024",
+     "page": 6,
+     "passage": 942,
+     "score": 11.1718
+    }
+   ]
+  },
+  {
+   "id": "nv24-warranty",
+   "kind": "single",
+   "split": "test",
+   "method": "keyword",
+   "found": false,
+   "answered": false,
+   "seconds": 0.148,
+   "hits": [
+    {
+     "report": "nvidia-2024",
+     "page": 5,
+     "passage": 934,
+     "score": 7.8617
+    },
+    {
+     "report": "nvidia-2024",
+     "page": 35,
+     "passage": 1091,
+     "score": 7.6487
+    },
+    {
+     "report": "nvidia-2024",
+     "page": 10,
+     "passage": 960,
+     "score": 7.6216
+    }
+   ]
+  },
+  {
+   "id": "nv25-stock-split",
+   "kind": "single",
+   "split": "test",
+   "method": "keyword",
+   "found": true,
+   "answered": true,
+   "seconds": 0.0966,
+   "hits": [
+    {
+     "report": "nvidia-2025",
+     "page": 57,
+     "passage": 633,
+     "score": 13.8101
+    },
+    {
+     "report": "nvidia-2025",
+     "page": 33,
+     "passage": 551,
+     "score": 13.2318
+    },
+    {
+     "report": "nvidia-2025",
+     "page": 114,
+     "passage": 859,
+     "score": 11.8719
+    }
+   ]
+  },
+  {
+   "id": "nv25-blackwell-margin",
+   "kind": "single",
+   "split": "test",
+   "method": "keyword",
+   "found": true,
+   "answered": true,
+   "seconds": 0.1161,
+   "hits": [
+    {
+     "report": "nvidia-2025",
+     "page": 17,
+     "passage": 458,
+     "score": 15.2675
+    },
+    {
+     "report": "nvidia-2025",
+     "page": 42,
+     "passage": 585,
+     "score": 14.1821
+    },
+    {
+     "report": "nvidia-2025",
+     "page": 69,
+     "passage": 680,
+     "score": 14.0193
+    }
+   ]
+  },
+  {
+   "id": "nv25-memory-suppliers",
+   "kind": "single",
+   "split": "test",
+   "method": "keyword",
+   "found": false,
+   "answered": false,
+   "seconds": 0.1149,
+   "hits": [
+    {
+     "report": "nvidia-2025",
+     "page": 98,
+     "passage": 794,
+     "score": 6.1537
+    },
+    {
+     "report": "nvidia-2025",
+     "page": 109,
+     "passage": 840,
+     "score": 6.1537
+    },
+    {
+     "report": "nvidia-2025",
+     "page": 18,
+     "passage": 462,
+     "score": 6.0728
+    }
+   ]
+  },
+  {
+   "id": "nv25-israel",
+   "kind": "single",
+   "split": "test",
+   "method": "keyword",
+   "found": true,
+   "answered": false,
+   "seconds": 0.1062,
+   "hits": [
+    {
+     "report": "nvidia-2025",
+     "page": 12,
+     "passage": 434,
+     "score": 13.8747
+    },
+    {
+     "report": "nvidia-2025",
+     "page": 22,
+     "passage": 481,
+     "score": 10.4784
+    },
+    {
+     "report": "nvidia-2025",
+     "page": 33,
+     "passage": 549,
+     "score": 9.5972
+    }
+   ]
+  },
+  {
+   "id": "nv25-shareholder-lawsuit",
+   "kind": "single",
+   "split": "test",
+   "method": "keyword",
+   "found": false,
+   "answered": false,
+   "seconds": 0.0954,
+   "hits": [
+    {
+     "report": "nvidia-2025",
+     "page": 3,
+     "passage": 386,
+     "score": 9.0457
+    },
+    {
+     "report": "nvidia-2025",
+     "page": 85,
+     "passage": 742,
+     "score": 7.4018
+    },
+    {
+     "report": "nvidia-2025",
+     "page": 40,
+     "passage": 579,
+     "score": 7.2303
+    }
+   ]
+  },
+  {
+   "id": "nv26-h20-stock",
+   "kind": "single",
+   "split": "test",
+   "method": "keyword",
+   "found": true,
+   "answered": true,
+   "seconds": 0.1525,
+   "hits": [
+    {
+     "report": "nvidia-2026",
+     "page": 27,
+     "passage": 138,
+     "score": 13.3783
+    },
+    {
+     "report": "nvidia-2026",
+     "page": 10,
+     "passage": 48,
+     "score": 9.8389
+    },
+    {
+     "report": "nvidia-2026",
+     "page": 10,
+     "passage": 47,
+     "score": 9.5359
+    }
+   ]
+  },
+  {
+   "id": "nv26-groq",
+   "kind": "single",
+   "split": "test",
+   "method": "keyword",
+   "found": true,
+   "answered": true,
+   "seconds": 0.0585,
+   "hits": [
+    {
+     "report": "nvidia-2026",
+     "page": 61,
+     "passage": 272,
+     "score": 12.7042
+    },
+    {
+     "report": "nvidia-2026",
+     "page": 14,
+     "passage": 67,
+     "score": 8.2489
+    },
+    {
+     "report": "nvidia-2026",
+     "page": 55,
+     "passage": 245,
+     "score": 6.9812
+    }
+   ]
+  },
+  {
+   "id": "nv26-biggest-buyers",
+   "kind": "single",
+   "split": "test",
+   "method": "keyword",
+   "found": false,
+   "answered": false,
+   "seconds": 0.0707,
+   "hits": [
+    {
+     "report": "nvidia-2026",
+     "page": 4,
+     "passage": 16,
+     "score": 7.65
+    },
+    {
+     "report": "nvidia-2026",
+     "page": 6,
+     "passage": 26,
+     "score": 7.5874
+    },
+    {
+     "report": "nvidia-2026",
+     "page": 3,
+     "passage": 12,
+     "score": 6.8788
+    }
+   ]
+  },
+  {
+   "id": "nv26-staff-recommendations",
+   "kind": "single",
+   "split": "test",
+   "method": "keyword",
+   "found": false,
+   "answered": false,
+   "seconds": 0.0927,
+   "hits": [
+    {
+     "report": "nvidia-2026",
+     "page": 4,
+     "passage": 18,
+     "score": 10.6989
+    },
+    {
+     "report": "nvidia-2026",
+     "page": 4,
+     "passage": 14,
+     "score": 8.7248
+    },
+    {
+     "report": "nvidia-2026",
+     "page": 29,
+     "passage": 151,
+     "score": 7.8454
+    }
+   ]
+  },
+  {
+   "id": "nv26-china-ruling",
+   "kind": "single",
+   "split": "test",
+   "method": "keyword",
+   "found": false,
+   "answered": false,
+   "seconds": 0.1088,
+   "hits": [
+    {
+     "report": "nvidia-2026",
+     "page": 25,
+     "passage": 122,
+     "score": 12.6718
+    },
+    {
+     "report": "nvidia-2026",
+     "page": 10,
+     "passage": 48,
+     "score": 9.1251
+    },
+    {
+     "report": "nvidia-2026",
+     "page": 27,
+     "passage": 134,
+     "score": 8.866
+    }
+   ]
+  },
+  {
+   "id": "ms24-activision",
+   "kind": "single",
+   "split": "test",
+   "method": "keyword",
+   "found": true,
+   "answered": true,
+   "seconds": 0.081,
+   "hits": [
+    {
+     "report": "microsoft-2024",
+     "page": 156,
+     "passage": 2805,
+     "score": 14.6469
+    },
+    {
+     "report": "microsoft-2024",
+     "page": 107,
+     "passage": 2644,
+     "score": 14.3783
+    },
+    {
+     "report": "microsoft-2024",
+     "page": 76,
+     "passage": 2545,
+     "score": 14.2608
+    }
+   ]
+  },
+  {
+   "id": "ms24-email-attack",
+   "kind": "single",
+   "split": "test",
+   "method": "keyword",
+   "found": true,
+   "answered": true,
+   "seconds": 0.1115,
+   "hits": [
+    {
+     "report": "microsoft-2024",
+     "page": 23,
+     "passage": 2359,
+     "score": 13.1774
+    },
+    {
+     "report": "microsoft-2024",
+     "page": 4,
+     "passage": 2283,
+     "score": 10.5311
+    },
+    {
+     "report": "microsoft-2024",
+     "page": 24,
+     "passage": 2364,
+     "score": 8.6728
+    }
+   ]
+  },
+  {
+   "id": "ms24-headquarters-land",
+   "kind": "single",
+   "split": "test",
+   "method": "keyword",
+   "found": true,
+   "answered": true,
+   "seconds": 0.0844,
+   "hits": [
+    {
+     "report": "microsoft-2024",
+     "page": 36,
+     "passage": 2420,
+     "score": 14.716
+    },
+    {
+     "report": "microsoft-2024",
+     "page": 6,
+     "passage": 2292,
+     "score": 6.6562
+    },
+    {
+     "report": "microsoft-2024",
+     "page": 7,
+     "passage": 2295,
+     "score": 6.4216
+    }
+   ]
+  },
+  {
+   "id": "ms24-best-quarter",
+   "kind": "single",
+   "split": "test",
+   "method": "keyword",
+   "found": false,
+   "answered": false,
+   "seconds": 0.1557,
+   "hits": [
+    {
+     "report": "microsoft-2024",
+     "page": 4,
+     "passage": 2283,
+     "score": 9.5262
+    },
+    {
+     "report": "microsoft-2024",
+     "page": 4,
+     "passage": 2282,
+     "score": 9.4649
+    },
+    {
+     "report": "microsoft-2024",
+     "page": 5,
+     "passage": 2287,
+     "score": 8.165
+    }
+   ]
+  },
+  {
+   "id": "ms24-tax-dispute",
+   "kind": "single",
+   "split": "test",
+   "method": "keyword",
+   "found": false,
+   "answered": false,
+   "seconds": 0.1128,
+   "hits": [
+    {
+     "report": "microsoft-2024",
+     "page": 17,
+     "passage": 2333,
+     "score": 11.4988
+    },
+    {
+     "report": "microsoft-2024",
+     "page": 7,
+     "passage": 2294,
+     "score": 11.1688
+    },
+    {
+     "report": "microsoft-2024",
+     "page": 7,
+     "passage": 2295,
+     "score": 10.5764
+    }
+   ]
+  },
+  {
+   "id": "ms25-openai-benefits",
+   "kind": "single",
+   "split": "test",
+   "method": "keyword",
+   "found": true,
+   "answered": true,
+   "seconds": 0.0717,
+   "hits": [
+    {
+     "report": "microsoft-2025",
+     "page": 35,
+     "passage": 1854,
+     "score": 16.7377
+    },
+    {
+     "report": "microsoft-2025",
+     "page": 35,
+     "passage": 1853,
+     "score": 12.5181
+    },
+    {
+     "report": "microsoft-2025",
+     "page": 18,
+     "passage": 1781,
+     "score": 12.4668
+    }
+   ]
+  },
+  {
+   "id": "ms25-hacking-groups",
+   "kind": "single",
+   "split": "test",
+   "method": "keyword",
+   "found": false,
+   "answered": false,
+   "seconds": 0.0669,
+   "hits": [
+    {
+     "report": "microsoft-2025",
+     "page": 14,
+     "passage": 1768,
+     "score": 6.5281
+    },
+    {
+     "report": "microsoft-2025",
+     "page": 14,
+     "passage": 1767,
+     "score": 6.2599
+    },
+    {
+     "report": "microsoft-2025",
+     "page": 19,
+     "passage": 1783,
+     "score": 5.2809
+    }
+   ]
+  },
+  {
+   "id": "ms25-linkedin-fine",
+   "kind": "single",
+   "split": "test",
+   "method": "keyword",
+   "found": true,
+   "answered": true,
+   "seconds": 0.0507,
+   "hits": [
+    {
+     "report": "microsoft-2025",
+     "page": 78,
+     "passage": 1998,
+     "score": 11.4392
+    },
+    {
+     "report": "microsoft-2025",
+     "page": 23,
+     "passage": 1804,
+     "score": 8.2258
+    },
+    {
+     "report": "microsoft-2025",
+     "page": 6,
+     "passage": 1738,
+     "score": 6.7756
+    }
+   ]
+  },
+  {
+   "id": "ms25-datacenter-needs",
+   "kind": "single",
+   "split": "test",
+   "method": "keyword",
+   "found": true,
+   "answered": true,
+   "seconds": 0.0746,
+   "hits": [
+    {
+     "report": "microsoft-2025",
+     "page": 23,
+     "passage": 1805,
+     "score": 9.2129
+    },
+    {
+     "report": "microsoft-2025",
+     "page": 10,
+     "passage": 1753,
+     "score": 8.6519
+    },
+    {
+     "report": "microsoft-2025",
+     "page": 5,
+     "passage": 1736,
+     "score": 7.3482
+    }
+   ]
+  },
+  {
+   "id": "ms25-auditor",
+   "kind": "single",
+   "split": "test",
+   "method": "keyword",
+   "found": false,
+   "answered": false,
+   "seconds": 0.1409,
+   "hits": [
+    {
+     "report": "microsoft-2025",
+     "page": 1,
+     "passage": 1722,
+     "score": 12.334
+    },
+    {
+     "report": "microsoft-2025",
+     "page": 110,
+     "passage": 2107,
+     "score": 10.3911
+    },
+    {
+     "report": "microsoft-2025",
+     "page": 139,
+     "passage": 2215,
+     "score": 10.3911
+    }
+   ]
+  },
+  {
+   "id": "ms26-climate-goals",
+   "kind": "single",
+   "split": "test",
+   "method": "keyword",
+   "found": false,
+   "answered": false,
+   "seconds": 0.0786,
+   "hits": [
+    {
+     "report": "microsoft-2026",
+     "page": 13,
+     "passage": 1345,
+     "score": 7.9873
+    },
+    {
+     "report": "microsoft-2026",
+     "page": 46,
+     "passage": 1481,
+     "score": 6.2116
+    },
+    {
+     "report": "microsoft-2026",
+     "page": 5,
+     "passage": 1313,
+     "score": 5.3705
+    }
+   ]
+  },
+  {
+   "id": "ms26-openai-stake",
+   "kind": "single",
+   "split": "test",
+   "method": "keyword",
+   "found": true,
+   "answered": true,
+   "seconds": 0.1008,
+   "hits": [
+    {
+     "report": "microsoft-2026",
+     "page": 34,
+     "passage": 1436,
+     "score": 14.8354
+    },
+    {
+     "report": "microsoft-2026",
+     "page": 111,
+     "passage": 1684,
+     "score": 9.9808
+    },
+    {
+     "report": "microsoft-2026",
+     "page": 60,
+     "passage": 1522,
+     "score": 9.7816
+    }
+   ]
+  },
+  {
+   "id": "ms26-buyback-left",
+   "kind": "single",
+   "split": "test",
+   "method": "keyword",
+   "found": true,
+   "answered": true,
+   "seconds": 0.0951,
+   "hits": [
+    {
+     "report": "microsoft-2026",
+     "page": 80,
+     "passage": 1591,
+     "score": 10.5978
+    },
+    {
+     "report": "microsoft-2026",
+     "page": 79,
+     "passage": 1590,
+     "score": 10.1856
+    },
+    {
+     "report": "microsoft-2026",
+     "page": 123,
+     "passage": 1719,
+     "score": 9.7465
+    }
+   ]
+  },
+  {
+   "id": "ms26-staff-abroad",
+   "kind": "single",
+   "split": "test",
+   "method": "keyword",
+   "found": false,
+   "answered": false,
+   "seconds": 0.0842,
+   "hits": [
+    {
+     "report": "microsoft-2026",
+     "page": 4,
+     "passage": 1311,
+     "score": 11.5979
+    },
+    {
+     "report": "microsoft-2026",
+     "page": 4,
+     "passage": 1310,
+     "score": 11.044
+    },
+    {
+     "report": "microsoft-2026",
+     "page": 8,
+     "passage": 1327,
+     "score": 9.2977
+    }
+   ]
+  },
+  {
+   "id": "nv-staff-numbers",
+   "kind": "comparison",
+   "split": "test",
+   "method": "keyword",
+   "found": false,
+   "answered": false,
+   "seconds": 0.2834,
+   "hits": [
+    {
+     "report": "nvidia-2024",
+     "page": 62,
+     "passage": 1194,
+     "score": 7.0532
+    },
+    {
+     "report": "nvidia-2024",
+     "page": 11,
+     "passage": 966,
+     "score": 6.8711
+    },
+    {
+     "report": "nvidia-2026",
+     "page": 62,
+     "passage": 278,
+     "score": 6.6996
+    },
+    {
+     "report": "nvidia-2026",
+     "page": 23,
+     "passage": 111,
+     "score": 6.5086
+    }
+   ]
+  },
+  {
+   "id": "nv-turnover",
+   "kind": "comparison",
+   "split": "test",
+   "method": "keyword",
+   "found": false,
+   "answered": false,
+   "seconds": 0.2884,
+   "hits": [
+    {
+     "report": "nvidia-2025",
+     "page": 92,
+     "passage": 764,
+     "score": 8.4638
+    },
+    {
+     "report": "nvidia-2025",
+     "page": 73,
+     "passage": 698,
+     "score": 8.4082
+    },
+    {
+     "report": "nvidia-2026",
+     "page": 71,
+     "passage": 307,
+     "score": 8.4082
+    },
+    {
+     "report": "nvidia-2026",
+     "page": 73,
+     "passage": 315,
+     "score": 8.3969
+    }
+   ]
+  },
+  {
+   "id": "nv-buyback-left",
+   "kind": "comparison",
+   "split": "test",
+   "method": "keyword",
+   "found": false,
+   "answered": false,
+   "seconds": 0.288,
+   "hits": [
+    {
+     "report": "nvidia-2025",
+     "page": 106,
+     "passage": 828,
+     "score": 8.6304
+    },
+    {
+     "report": "nvidia-2025",
+     "page": 96,
+     "passage": 783,
+     "score": 7.3313
+    },
+    {
+     "report": "nvidia-2026",
+     "page": 81,
+     "passage": 341,
+     "score": 7.431
+    },
+    {
+     "report": "nvidia-2026",
+     "page": 32,
+     "passage": 165,
+     "score": 6.3916
+    }
+   ]
+  },
+  {
+   "id": "nv-israel-staff",
+   "kind": "comparison",
+   "split": "test",
+   "method": "keyword",
+   "found": true,
+   "answered": true,
+   "seconds": 0.2911,
+   "hits": [
+    {
+     "report": "nvidia-2024",
+     "page": 35,
+     "passage": 1093,
+     "score": 13.0499
+    },
+    {
+     "report": "nvidia-2024",
+     "page": 22,
+     "passage": 1019,
+     "score": 11.896
+    },
+    {
+     "report": "nvidia-2025",
+     "page": 125,
+     "passage": 903,
+     "score": 8.894
+    },
+    {
+     "report": "nvidia-2025",
+     "page": 38,
+     "passage": 569,
+     "score": 8.5996
+    }
+   ]
+  },
+  {
+   "id": "ms-threat-groups",
+   "kind": "comparison",
+   "split": "test",
+   "method": "keyword",
+   "found": true,
+   "answered": true,
+   "seconds": 0.2877,
+   "hits": [
+    {
+     "report": "microsoft-2024",
+     "page": 34,
+     "passage": 2414,
+     "score": 18.5553
+    },
+    {
+     "report": "microsoft-2024",
+     "page": 23,
+     "passage": 2359,
+     "score": 14.8559
+    },
+    {
+     "report": "microsoft-2025",
+     "page": 30,
+     "passage": 1838,
+     "score": 18.4783
+    },
+    {
+     "report": "microsoft-2025",
+     "page": 19,
+     "passage": 1784,
+     "score": 14.7395
+    }
+   ]
+  },
+  {
+   "id": "ms-openai-rights",
+   "kind": "comparison",
+   "split": "test",
+   "method": "keyword",
+   "found": true,
+   "answered": true,
+   "seconds": 0.2345,
+   "hits": [
+    {
+     "report": "microsoft-2025",
+     "page": 35,
+     "passage": 1854,
+     "score": 15.1833
+    },
+    {
+     "report": "microsoft-2025",
+     "page": 35,
+     "passage": 1853,
+     "score": 11.3104
+    },
+    {
+     "report": "microsoft-2026",
+     "page": 34,
+     "passage": 1436,
+     "score": 13.5532
+    },
+    {
+     "report": "microsoft-2026",
+     "page": 60,
+     "passage": 1522,
+     "score": 10.0383
+    }
+   ]
+  },
+  {
+   "id": "ms-headquarters-land",
+   "kind": "comparison",
+   "split": "test",
+   "method": "keyword",
+   "found": true,
+   "answered": true,
+   "seconds": 0.3107,
+   "hits": [
+    {
+     "report": "microsoft-2024",
+     "page": 36,
+     "passage": 2420,
+     "score": 14.716
+    },
+    {
+     "report": "microsoft-2024",
+     "page": 6,
+     "passage": 2292,
+     "score": 7.8256
+    },
+    {
+     "report": "microsoft-2026",
+     "page": 31,
+     "passage": 1428,
+     "score": 14.925
+    },
+    {
+     "report": "microsoft-2026",
+     "page": 102,
+     "passage": 1656,
+     "score": 7.5346
+    }
+   ]
+  },
+  {
+   "id": "both-auditor",
+   "kind": "comparison",
+   "split": "test",
+   "method": "keyword",
+   "found": false,
+   "answered": false,
+   "seconds": 0.2032,
+   "hits": [
+    {
+     "report": "nvidia-2025",
+     "page": 116,
+     "passage": 871,
+     "score": 9.0705
+    },
+    {
+     "report": "nvidia-2025",
+     "page": 15,
+     "passage": 450,
+     "score": 6.8187
+    },
+    {
+     "report": "microsoft-2025",
+     "page": 48,
+     "passage": 1901,
+     "score": 8.2266
+    },
+    {
+     "report": "microsoft-2025",
+     "page": 88,
+     "passage": 2032,
+     "score": 5.9934
+    }
+   ]
+  },
+  {
+   "id": "both-flexible-work",
+   "kind": "comparison",
+   "split": "test",
+   "method": "keyword",
+   "found": true,
+   "answered": true,
+   "seconds": 0.2407,
+   "hits": [
+    {
+     "report": "nvidia-2024",
+     "page": 12,
+     "passage": 971,
+     "score": 14.3809
+    },
+    {
+     "report": "nvidia-2024",
+     "page": 11,
+     "passage": 969,
+     "score": 8.7093
+    },
+    {
+     "report": "microsoft-2024",
+     "page": 8,
+     "passage": 2300,
+     "score": 16.2412
+    },
+    {
+     "report": "microsoft-2024",
+     "page": 6,
+     "passage": 2292,
+     "score": 7.8485
+    }
+   ]
+  },
+  {
+   "id": "both-disasters",
+   "kind": "comparison",
+   "split": "test",
+   "method": "keyword",
+   "found": true,
+   "answered": true,
+   "seconds": 0.2645,
+   "hits": [
+    {
+     "report": "nvidia-2026",
+     "page": 21,
+     "passage": 100,
+     "score": 18.3092
+    },
+    {
+     "report": "nvidia-2026",
+     "page": 20,
+     "passage": 99,
+     "score": 12.9827
+    },
+    {
+     "report": "microsoft-2026",
+     "page": 22,
+     "passage": 1389,
+     "score": 11.5676
+    },
+    {
+     "report": "microsoft-2026",
+     "page": 27,
+     "passage": 1412,
+     "score": 8.142
+    }
+   ]
+  },
+  {
+   "id": "no-ms26-water",
+   "kind": "unanswerable",
+   "split": "test",
+   "method": "keyword",
+   "found": null,
+   "answered": null,
+   "seconds": 0.14,
+   "hits": [
+    {
+     "report": "microsoft-2026",
+     "page": 23,
+     "passage": 1391,
+     "score": 9.1035
+    },
+    {
+     "report": "microsoft-2026",
+     "page": 4,
+     "passage": 1309,
+     "score": 7.0554
+    },
+    {
+     "report": "microsoft-2026",
+     "page": 7,
+     "passage": 1323,
+     "score": 6.7155
+    }
+   ]
+  },
+  {
+   "id": "no-nv26-units",
+   "kind": "unanswerable",
+   "split": "test",
+   "method": "keyword",
+   "found": null,
+   "answered": null,
+   "seconds": 0.1373,
+   "hits": [
+    {
+     "report": "nvidia-2026",
+     "page": 6,
+     "passage": 25,
+     "score": 12.1865
+    },
+    {
+     "report": "nvidia-2026",
+     "page": 4,
+     "passage": 13,
+     "score": 10.7859
+    },
+    {
+     "report": "nvidia-2026",
+     "page": 36,
+     "passage": 178,
+     "score": 10.5837
+    }
+   ]
+  },
+  {
+   "id": "no-ms25-ceo-pay",
+   "kind": "unanswerable",
+   "split": "test",
+   "method": "keyword",
+   "found": null,
+   "answered": null,
+   "seconds": 0.1037,
+   "hits": [
+    {
+     "report": "microsoft-2025",
+     "page": 156,
+     "passage": 2269,
+     "score": 15.8942
+    },
+    {
+     "report": "microsoft-2025",
+     "page": 98,
+     "passage": 2063,
+     "score": 14.0641
+    },
+    {
+     "report": "microsoft-2025",
+     "page": 154,
+     "passage": 2263,
+     "score": 13.6773
+    }
+   ]
+  },
+  {
+   "id": "no-nv25-salary",
+   "kind": "unanswerable",
+   "split": "test",
+   "method": "keyword",
+   "found": null,
+   "answered": null,
+   "seconds": 0.0656,
+   "hits": [
+    {
+     "report": "nvidia-2025",
+     "page": 65,
+     "passage": 668,
+     "score": 7.5482
+    },
+    {
+     "report": "nvidia-2025",
+     "page": 63,
+     "passage": 660,
+     "score": 7.4911
+    },
+    {
+     "report": "nvidia-2025",
+     "page": 81,
+     "passage": 730,
+     "score": 5.8631
+    }
+   ]
+  },
+  {
+   "id": "no-ms24-game-pass",
+   "kind": "unanswerable",
+   "split": "test",
+   "method": "keyword",
+   "found": null,
+   "answered": null,
+   "seconds": 0.0451,
+   "hits": [
+    {
+     "report": "microsoft-2024",
+     "page": 13,
+     "passage": 2318,
+     "score": 19.5352
+    },
+    {
+     "report": "microsoft-2024",
+     "page": 6,
+     "passage": 2290,
+     "score": 19.2981
+    },
+    {
+     "report": "microsoft-2024",
+     "page": 6,
+     "passage": 2291,
+     "score": 16.5632
+    }
+   ]
+  },
+  {
+   "id": "no-nv26-women",
+   "kind": "unanswerable",
+   "split": "test",
+   "method": "keyword",
+   "found": null,
+   "answered": null,
+   "seconds": 0.0609,
+   "hits": [
+    {
+     "report": "nvidia-2026",
+     "page": 92,
+     "passage": 374,
+     "score": 7.374
+    },
+    {
+     "report": "nvidia-2026",
+     "page": 93,
+     "passage": 376,
+     "score": 7.337
+    },
+    {
+     "report": "nvidia-2026",
+     "page": 2,
+     "passage": 7,
+     "score": 5.551
+    }
+   ]
+  },
+  {
+   "id": "no-ms26-injuries",
+   "kind": "unanswerable",
+   "split": "test",
+   "method": "keyword",
+   "found": null,
+   "answered": null,
+   "seconds": 0.1014,
+   "hits": [
+    {
+     "report": "microsoft-2026",
+     "page": 28,
+     "passage": 1419,
+     "score": 6.9111
+    },
+    {
+     "report": "microsoft-2026",
+     "page": 105,
+     "passage": 1663,
+     "score": 6.3356
+    },
+    {
+     "report": "microsoft-2026",
+     "page": 103,
+     "passage": 1660,
+     "score": 6.3123
+    }
+   ]
+  },
+  {
+   "id": "no-ms25-lobbying",
+   "kind": "unanswerable",
+   "split": "test",
+   "method": "keyword",
+   "found": null,
+   "answered": null,
+   "seconds": 0.0577,
+   "hits": [
+    {
+     "report": "microsoft-2025",
+     "page": 4,
+     "passage": 1731,
+     "score": 6.7948
+    },
+    {
+     "report": "microsoft-2025",
+     "page": 27,
+     "passage": 1826,
+     "score": 6.1566
+    },
+    {
+     "report": "microsoft-2025",
+     "page": 27,
+     "passage": 1825,
+     "score": 4.6202
+    }
+   ]
+  },
+  {
+   "id": "no-nv24-price",
+   "kind": "unanswerable",
+   "split": "test",
+   "method": "keyword",
+   "found": null,
+   "answered": null,
+   "seconds": 0.1598,
+   "hits": [
+    {
+     "report": "nvidia-2024",
+     "page": 10,
+     "passage": 959,
+     "score": 7.9849
+    },
+    {
+     "report": "nvidia-2024",
+     "page": 35,
+     "passage": 1089,
+     "score": 7.95
+    },
+    {
+     "report": "nvidia-2024",
+     "page": 26,
+     "passage": 1045,
+     "score": 6.5075
+    }
+   ]
+  },
+  {
+   "id": "no-nv25-successor",
+   "kind": "unanswerable",
+   "split": "test",
+   "method": "keyword",
+   "found": null,
+   "answered": null,
+   "seconds": 0.0868,
+   "hits": [
+    {
+     "report": "nvidia-2025",
+     "page": 13,
+     "passage": 437,
+     "score": 11.571
+    },
+    {
+     "report": "nvidia-2025",
+     "page": 127,
+     "passage": 908,
+     "score": 9.5887
+    },
+    {
+     "report": "nvidia-2025",
+     "page": 32,
+     "passage": 547,
+     "score": 8.5303
+    }
+   ]
+  },
+  {
+   "id": "nv24-staff-leaving",
+   "kind": "single",
+   "split": "test",
+   "method": "meaning",
+   "found": false,
+   "answered": false,
+   "seconds": 0.0654,
+   "hits": [
+    {
+     "report": "nvidia-2024",
+     "page": 55,
+     "passage": 1160,
+     "score": 0.757
+    },
+    {
+     "report": "nvidia-2024",
+     "page": 34,
+     "passage": 1084,
+     "score": 0.7451
+    },
+    {
+     "report": "nvidia-2024",
+     "page": 5,
+     "passage": 935,
+     "score": 0.7447
+    }
+   ]
+  },
+  {
+   "id": "nv24-restricted-chips",
+   "kind": "single",
+   "split": "test",
+   "method": "meaning",
+   "found": true,
+   "answered": true,
+   "seconds": 0.0623,
+   "hits": [
+    {
+     "report": "nvidia-2024",
+     "page": 10,
+     "passage": 960,
+     "score": 0.7189
+    },
+    {
+     "report": "nvidia-2024",
+     "page": 35,
+     "passage": 1089,
+     "score": 0.7136
+    },
+    {
+     "report": "nvidia-2024",
+     "page": 10,
+     "passage": 959,
+     "score": 0.7106
+    }
+   ]
+  },
+  {
+   "id": "nv24-equipment-life",
+   "kind": "single",
+   "split": "test",
+   "method": "meaning",
+   "found": true,
+   "answered": false,
+   "seconds": 0.0501,
+   "hits": [
+    {
+     "report": "nvidia-2024",
+     "page": 55,
+     "passage": 1160,
+     "score": 0.6849
+    },
+    {
+     "report": "nvidia-2024",
+     "page": 34,
+     "passage": 1084,
+     "score": 0.6827
+    },
+    {
+     "report": "nvidia-2024",
+     "page": 4,
+     "passage": 929,
+     "score": 0.6816
+    }
+   ]
+  },
+  {
+   "id": "nv24-home-working",
+   "kind": "single",
+   "split": "test",
+   "method": "meaning",
+   "found": false,
+   "answered": false,
+   "seconds": 0.0395,
+   "hits": [
+    {
+     "report": "nvidia-2024",
+     "page": 5,
+     "passage": 935,
+     "score": 0.7015
+    },
+    {
+     "report": "nvidia-2024",
+     "page": 6,
+     "passage": 942,
+     "score": 0.6913
+    },
+    {
+     "report": "nvidia-2024",
+     "page": 6,
+     "passage": 940,
+     "score": 0.6851
+    }
+   ]
+  },
+  {
+   "id": "nv24-crypto",
+   "kind": "single",
+   "split": "test",
+   "method": "meaning",
+   "found": true,
+   "answered": true,
+   "seconds": 0.0489,
+   "hits": [
+    {
+     "report": "nvidia-2024",
+     "page": 17,
+     "passage": 996,
+     "score": 0.805
+    },
+    {
+     "report": "nvidia-2024",
+     "page": 18,
+     "passage": 997,
+     "score": 0.7665
+    },
+    {
+     "report": "nvidia-2024",
+     "page": 5,
+     "passage": 934,
+     "score": 0.7508
+    }
+   ]
+  },
+  {
+   "id": "nv24-warranty",
+   "kind": "single",
+   "split": "test",
+   "method": "meaning",
+   "found": false,
+   "answered": false,
+   "seconds": 0.0392,
+   "hits": [
+    {
+     "report": "nvidia-2024",
+     "page": 19,
+     "passage": 1003,
+     "score": 0.72
+    },
+    {
+     "report": "nvidia-2024",
+     "page": 73,
+     "passage": 1223,
+     "score": 0.7162
+    },
+    {
+     "report": "nvidia-2024",
+     "page": 96,
+     "passage": 1297,
+     "score": 0.7137
+    }
+   ]
+  },
+  {
+   "id": "nv25-stock-split",
+   "kind": "single",
+   "split": "test",
+   "method": "meaning",
+   "found": true,
+   "answered": true,
+   "seconds": 0.0386,
+   "hits": [
+    {
+     "report": "nvidia-2025",
+     "page": 57,
+     "passage": 633,
+     "score": 0.7924
+    },
+    {
+     "report": "nvidia-2025",
+     "page": 35,
+     "passage": 557,
+     "score": 0.7658
+    },
+    {
+     "report": "nvidia-2025",
+     "page": 55,
+     "passage": 625,
+     "score": 0.751
+    }
+   ]
+  },
+  {
+   "id": "nv25-blackwell-margin",
+   "kind": "single",
+   "split": "test",
+   "method": "meaning",
+   "found": false,
+   "answered": false,
+   "seconds": 0.0408,
+   "hits": [
+    {
+     "report": "nvidia-2025",
+     "page": 70,
+     "passage": 684,
+     "score": 0.7483
+    },
+    {
+     "report": "nvidia-2025",
+     "page": 52,
+     "passage": 620,
+     "score": 0.7365
+    },
+    {
+     "report": "nvidia-2025",
+     "page": 11,
+     "passage": 429,
+     "score": 0.719
+    }
+   ]
+  },
+  {
+   "id": "nv25-memory-suppliers",
+   "kind": "single",
+   "split": "test",
+   "method": "meaning",
+   "found": false,
+   "answered": false,
+   "seconds": 0.0434,
+   "hits": [
+    {
+     "report": "nvidia-2025",
+     "page": 5,
+     "passage": 399,
+     "score": 0.7271
+    },
+    {
+     "report": "nvidia-2025",
+     "page": 4,
+     "passage": 390,
+     "score": 0.7111
+    },
+    {
+     "report": "nvidia-2025",
+     "page": 6,
+     "passage": 401,
+     "score": 0.7089
+    }
+   ]
+  },
+  {
+   "id": "nv25-israel",
+   "kind": "single",
+   "split": "test",
+   "method": "meaning",
+   "found": true,
+   "answered": true,
+   "seconds": 0.0406,
+   "hits": [
+    {
+     "report": "nvidia-2025",
+     "page": 38,
+     "passage": 569,
+     "score": 0.7334
+    },
+    {
+     "report": "nvidia-2025",
+     "page": 22,
+     "passage": 482,
+     "score": 0.6901
+    },
+    {
+     "report": "nvidia-2025",
+     "page": 22,
+     "passage": 481,
+     "score": 0.6705
+    }
+   ]
+  },
+  {
+   "id": "nv25-shareholder-lawsuit",
+   "kind": "single",
+   "split": "test",
+   "method": "meaning",
+   "found": true,
+   "answered": true,
+   "seconds": 0.038,
+   "hits": [
+    {
+     "report": "nvidia-2025",
+     "page": 74,
+     "passage": 701,
+     "score": 0.8555
+    },
+    {
+     "report": "nvidia-2025",
+     "page": 73,
+     "passage": 697,
+     "score": 0.8269
+    },
+    {
+     "report": "nvidia-2025",
+     "page": 74,
+     "passage": 703,
+     "score": 0.8249
+    }
+   ]
+  },
+  {
+   "id": "nv26-h20-stock",
+   "kind": "single",
+   "split": "test",
+   "method": "meaning",
+   "found": true,
+   "answered": false,
+   "seconds": 0.0415,
+   "hits": [
+    {
+     "report": "nvidia-2026",
+     "page": 10,
+     "passage": 48,
+     "score": 0.7275
+    },
+    {
+     "report": "nvidia-2026",
+     "page": 27,
+     "passage": 137,
+     "score": 0.6986
+    },
+    {
+     "report": "nvidia-2026",
+     "page": 5,
+     "passage": 21,
+     "score": 0.683
+    }
+   ]
+  },
+  {
+   "id": "nv26-groq",
+   "kind": "single",
+   "split": "test",
+   "method": "meaning",
+   "found": true,
+   "answered": true,
+   "seconds": 0.0381,
+   "hits": [
+    {
+     "report": "nvidia-2026",
+     "page": 61,
+     "passage": 272,
+     "score": 0.7736
+    },
+    {
+     "report": "nvidia-2026",
+     "page": 36,
+     "passage": 178,
+     "score": 0.7267
+    },
+    {
+     "report": "nvidia-2026",
+     "page": 4,
+     "passage": 13,
+     "score": 0.7231
+    }
+   ]
+  },
+  {
+   "id": "nv26-biggest-buyers",
+   "kind": "single",
+   "split": "test",
+   "method": "meaning",
+   "found": false,
+   "answered": false,
+   "seconds": 0.0378,
+   "hits": [
+    {
+     "report": "nvidia-2026",
+     "page": 5,
+     "passage": 20,
+     "score": 0.7617
+    },
+    {
+     "report": "nvidia-2026",
+     "page": 4,
+     "passage": 15,
+     "score": 0.7236
+    },
+    {
+     "report": "nvidia-2026",
+     "page": 67,
+     "passage": 291,
+     "score": 0.7164
+    }
+   ]
+  },
+  {
+   "id": "nv26-staff-recommendations",
+   "kind": "single",
+   "split": "test",
+   "method": "meaning",
+   "found": true,
+   "answered": true,
+   "seconds": 0.0393,
+   "hits": [
+    {
+     "report": "nvidia-2026",
+     "page": 11,
+     "passage": 55,
+     "score": 0.5726
+    },
+    {
+     "report": "nvidia-2026",
+     "page": 23,
+     "passage": 115,
+     "score": 0.5495
+    },
+    {
+     "report": "nvidia-2026",
+     "page": 85,
+     "passage": 355,
+     "score": 0.5486
+    }
+   ]
+  },
+  {
+   "id": "nv26-china-ruling",
+   "kind": "single",
+   "split": "test",
+   "method": "meaning",
+   "found": false,
+   "answered": false,
+   "seconds": 0.0374,
+   "hits": [
+    {
+     "report": "nvidia-2026",
+     "page": 5,
+     "passage": 21,
+     "score": 0.7443
+    },
+    {
+     "report": "nvidia-2026",
+     "page": 28,
+     "passage": 143,
+     "score": 0.7437
+    },
+    {
+     "report": "nvidia-2026",
+     "page": 4,
+     "passage": 15,
+     "score": 0.7421
+    }
+   ]
+  },
+  {
+   "id": "ms24-activision",
+   "kind": "single",
+   "split": "test",
+   "method": "meaning",
+   "found": true,
+   "answered": true,
+   "seconds": 0.0399,
+   "hits": [
+    {
+     "report": "microsoft-2024",
+     "page": 6,
+     "passage": 2290,
+     "score": 0.8005
+    },
+    {
+     "report": "microsoft-2024",
+     "page": 39,
+     "passage": 2428,
+     "score": 0.752
+    },
+    {
+     "report": "microsoft-2024",
+     "page": 76,
+     "passage": 2545,
+     "score": 0.7412
+    }
+   ]
+  },
+  {
+   "id": "ms24-email-attack",
+   "kind": "single",
+   "split": "test",
+   "method": "meaning",
+   "found": true,
+   "answered": true,
+   "seconds": 0.0406,
+   "hits": [
+    {
+     "report": "microsoft-2024",
+     "page": 24,
+     "passage": 2364,
+     "score": 0.6733
+    },
+    {
+     "report": "microsoft-2024",
+     "page": 23,
+     "passage": 2359,
+     "score": 0.6672
+    },
+    {
+     "report": "microsoft-2024",
+     "page": 24,
+     "passage": 2365,
+     "score": 0.6572
+    }
+   ]
+  },
+  {
+   "id": "ms24-headquarters-land",
+   "kind": "single",
+   "split": "test",
+   "method": "meaning",
+   "found": true,
+   "answered": true,
+   "seconds": 0.039,
+   "hits": [
+    {
+     "report": "microsoft-2024",
+     "page": 36,
+     "passage": 2420,
+     "score": 0.7703
+    },
+    {
+     "report": "microsoft-2024",
+     "page": 45,
+     "passage": 2444,
+     "score": 0.6545
+    },
+    {
+     "report": "microsoft-2024",
+     "page": 93,
+     "passage": 2604,
+     "score": 0.649
+    }
+   ]
+  },
+  {
+   "id": "ms24-best-quarter",
+   "kind": "single",
+   "split": "test",
+   "method": "meaning",
+   "found": false,
+   "answered": false,
+   "seconds": 0.0521,
+   "hits": [
+    {
+     "report": "microsoft-2024",
+     "page": 45,
+     "passage": 2444,
+     "score": 0.7046
+    },
+    {
+     "report": "microsoft-2024",
+     "page": 39,
+     "passage": 2427,
+     "score": 0.6885
+    },
+    {
+     "report": "microsoft-2024",
+     "page": 6,
+     "passage": 2290,
+     "score": 0.6786
+    }
+   ]
+  },
+  {
+   "id": "ms24-tax-dispute",
+   "kind": "single",
+   "split": "test",
+   "method": "meaning",
+   "found": false,
+   "answered": false,
+   "seconds": 0.0456,
+   "hits": [
+    {
+     "report": "microsoft-2024",
+     "page": 104,
+     "passage": 2636,
+     "score": 0.7095
+    },
+    {
+     "report": "microsoft-2024",
+     "page": 45,
+     "passage": 2444,
+     "score": 0.6999
+    },
+    {
+     "report": "microsoft-2024",
+     "page": 39,
+     "passage": 2427,
+     "score": 0.6992
+    }
+   ]
+  },
+  {
+   "id": "ms25-openai-benefits",
+   "kind": "single",
+   "split": "test",
+   "method": "meaning",
+   "found": true,
+   "answered": true,
+   "seconds": 0.0493,
+   "hits": [
+    {
+     "report": "microsoft-2025",
+     "page": 35,
+     "passage": 1854,
+     "score": 0.8294
+    },
+    {
+     "report": "microsoft-2025",
+     "page": 35,
+     "passage": 1853,
+     "score": 0.7294
+    },
+    {
+     "report": "microsoft-2025",
+     "page": 7,
+     "passage": 1743,
+     "score": 0.7153
+    }
+   ]
+  },
+  {
+   "id": "ms25-hacking-groups",
+   "kind": "single",
+   "split": "test",
+   "method": "meaning",
+   "found": true,
+   "answered": true,
+   "seconds": 0.038,
+   "hits": [
+    {
+     "report": "microsoft-2025",
+     "page": 30,
+     "passage": 1838,
+     "score": 0.6332
+    },
+    {
+     "report": "microsoft-2025",
+     "page": 31,
+     "passage": 1843,
+     "score": 0.6129
+    },
+    {
+     "report": "microsoft-2025",
+     "page": 30,
+     "passage": 1835,
+     "score": 0.5996
+    }
+   ]
+  },
+  {
+   "id": "ms25-linkedin-fine",
+   "kind": "single",
+   "split": "test",
+   "method": "meaning",
+   "found": true,
+   "answered": true,
+   "seconds": 0.0395,
+   "hits": [
+    {
+     "report": "microsoft-2025",
+     "page": 78,
+     "passage": 1998,
+     "score": 0.6929
+    },
+    {
+     "report": "microsoft-2025",
+     "page": 21,
+     "passage": 1798,
+     "score": 0.6924
+    },
+    {
+     "report": "microsoft-2025",
+     "page": 22,
+     "passage": 1800,
+     "score": 0.6309
+    }
+   ]
+  },
+  {
+   "id": "ms25-datacenter-needs",
+   "kind": "single",
+   "split": "test",
+   "method": "meaning",
+   "found": true,
+   "answered": true,
+   "seconds": 0.0395,
+   "hits": [
+    {
+     "report": "microsoft-2025",
+     "page": 10,
+     "passage": 1753,
+     "score": 0.7529
+    },
+    {
+     "report": "microsoft-2025",
+     "page": 23,
+     "passage": 1805,
+     "score": 0.7398
+    },
+    {
+     "report": "microsoft-2025",
+     "page": 23,
+     "passage": 1806,
+     "score": 0.7352
+    }
+   ]
+  },
+  {
+   "id": "ms25-auditor",
+   "kind": "single",
+   "split": "test",
+   "method": "meaning",
+   "found": false,
+   "answered": false,
+   "seconds": 0.0426,
+   "hits": [
+    {
+     "report": "microsoft-2025",
+     "page": 94,
+     "passage": 2050,
+     "score": 0.6683
+    },
+    {
+     "report": "microsoft-2025",
+     "page": 90,
+     "passage": 2037,
+     "score": 0.6679
+    },
+    {
+     "report": "microsoft-2025",
+     "page": 86,
+     "passage": 2025,
+     "score": 0.664
+    }
+   ]
+  },
+  {
+   "id": "ms26-climate-goals",
+   "kind": "single",
+   "split": "test",
+   "method": "meaning",
+   "found": false,
+   "answered": false,
+   "seconds": 0.0361,
+   "hits": [
+    {
+     "report": "microsoft-2026",
+     "page": 24,
+     "passage": 1399,
+     "score": 0.678
+    },
+    {
+     "report": "microsoft-2026",
+     "page": 5,
+     "passage": 1313,
+     "score": 0.6742
+    },
+    {
+     "report": "microsoft-2026",
+     "page": 23,
+     "passage": 1390,
+     "score": 0.6403
+    }
+   ]
+  },
+  {
+   "id": "ms26-openai-stake",
+   "kind": "single",
+   "split": "test",
+   "method": "meaning",
+   "found": true,
+   "answered": true,
+   "seconds": 0.0377,
+   "hits": [
+    {
+     "report": "microsoft-2026",
+     "page": 34,
+     "passage": 1436,
+     "score": 0.8267
+    },
+    {
+     "report": "microsoft-2026",
+     "page": 60,
+     "passage": 1522,
+     "score": 0.741
+    },
+    {
+     "report": "microsoft-2026",
+     "page": 37,
+     "passage": 1445,
+     "score": 0.7113
+    }
+   ]
+  },
+  {
+   "id": "ms26-buyback-left",
+   "kind": "single",
+   "split": "test",
+   "method": "meaning",
+   "found": true,
+   "answered": true,
+   "seconds": 0.0358,
+   "hits": [
+    {
+     "report": "microsoft-2026",
+     "page": 79,
+     "passage": 1590,
+     "score": 0.7479
+    },
+    {
+     "report": "microsoft-2026",
+     "page": 79,
+     "passage": 1589,
+     "score": 0.7004
+    },
+    {
+     "report": "microsoft-2026",
+     "page": 44,
+     "passage": 1472,
+     "score": 0.6986
+    }
+   ]
+  },
+  {
+   "id": "ms26-staff-abroad",
+   "kind": "single",
+   "split": "test",
+   "method": "meaning",
+   "found": true,
+   "answered": true,
+   "seconds": 0.0359,
+   "hits": [
+    {
+     "report": "microsoft-2026",
+     "page": 9,
+     "passage": 1331,
+     "score": 0.6492
+    },
+    {
+     "report": "microsoft-2026",
+     "page": 84,
+     "passage": 1607,
+     "score": 0.6319
+    },
+    {
+     "report": "microsoft-2026",
+     "page": 3,
+     "passage": 1307,
+     "score": 0.6315
+    }
+   ]
+  },
+  {
+   "id": "nv-staff-numbers",
+   "kind": "comparison",
+   "split": "test",
+   "method": "meaning",
+   "found": false,
+   "answered": false,
+   "seconds": 0.0776,
+   "hits": [
+    {
+     "report": "nvidia-2024",
+     "page": 34,
+     "passage": 1085,
+     "score": 0.7543
+    },
+    {
+     "report": "nvidia-2024",
+     "page": 5,
+     "passage": 935,
+     "score": 0.75
+    },
+    {
+     "report": "nvidia-2026",
+     "page": 5,
+     "passage": 21,
+     "score": 0.7465
+    },
+    {
+     "report": "nvidia-2026",
+     "page": 36,
+     "passage": 179,
+     "score": 0.7388
+    }
+   ]
+  },
+  {
+   "id": "nv-turnover",
+   "kind": "comparison",
+   "split": "test",
+   "method": "meaning",
+   "found": false,
+   "answered": false,
+   "seconds": 0.0734,
+   "hits": [
+    {
+     "report": "nvidia-2025",
+     "page": 36,
+     "passage": 559,
+     "score": 0.7256
+    },
+    {
+     "report": "nvidia-2025",
+     "page": 5,
+     "passage": 395,
+     "score": 0.7163
+    },
+    {
+     "report": "nvidia-2026",
+     "page": 5,
+     "passage": 20,
+     "score": 0.7266
+    },
+    {
+     "report": "nvidia-2026",
+     "page": 36,
+     "passage": 179,
+     "score": 0.7215
+    }
+   ]
+  },
+  {
+   "id": "nv-buyback-left",
+   "kind": "comparison",
+   "split": "test",
+   "method": "meaning",
+   "found": false,
+   "answered": false,
+   "seconds": 0.0753,
+   "hits": [
+    {
+     "report": "nvidia-2025",
+     "page": 35,
+     "passage": 557,
+     "score": 0.7739
+    },
+    {
+     "report": "nvidia-2025",
+     "page": 69,
+     "passage": 681,
+     "score": 0.7473
+    },
+    {
+     "report": "nvidia-2026",
+     "page": 35,
+     "passage": 177,
+     "score": 0.7528
+    },
+    {
+     "report": "nvidia-2026",
+     "page": 67,
+     "passage": 291,
+     "score": 0.7488
+    }
+   ]
+  },
+  {
+   "id": "nv-israel-staff",
+   "kind": "comparison",
+   "split": "test",
+   "method": "meaning",
+   "found": false,
+   "answered": false,
+   "seconds": 0.0773,
+   "hits": [
+    {
+     "report": "nvidia-2024",
+     "page": 34,
+     "passage": 1085,
+     "score": 0.7406
+    },
+    {
+     "report": "nvidia-2024",
+     "page": 5,
+     "passage": 935,
+     "score": 0.7257
+    },
+    {
+     "report": "nvidia-2025",
+     "page": 36,
+     "passage": 559,
+     "score": 0.7317
+    },
+    {
+     "report": "nvidia-2025",
+     "page": 5,
+     "passage": 396,
+     "score": 0.724
+    }
+   ]
+  },
+  {
+   "id": "ms-threat-groups",
+   "kind": "comparison",
+   "split": "test",
+   "method": "meaning",
+   "found": true,
+   "answered": false,
+   "seconds": 0.0736,
+   "hits": [
+    {
+     "report": "microsoft-2024",
+     "page": 23,
+     "passage": 2359,
+     "score": 0.6932
+    },
+    {
+     "report": "microsoft-2024",
+     "page": 34,
+     "passage": 2411,
+     "score": 0.652
+    },
+    {
+     "report": "microsoft-2025",
+     "page": 19,
+     "passage": 1784,
+     "score": 0.6765
+    },
+    {
+     "report": "microsoft-2025",
+     "page": 30,
+     "passage": 1838,
+     "score": 0.6524
+    }
+   ]
+  },
+  {
+   "id": "ms-openai-rights",
+   "kind": "comparison",
+   "split": "test",
+   "method": "meaning",
+   "found": true,
+   "answered": true,
+   "seconds": 0.0755,
+   "hits": [
+    {
+     "report": "microsoft-2025",
+     "page": 35,
+     "passage": 1854,
+     "score": 0.8612
+    },
+    {
+     "report": "microsoft-2025",
+     "page": 7,
+     "passage": 1743,
+     "score": 0.7049
+    },
+    {
+     "report": "microsoft-2026",
+     "page": 34,
+     "passage": 1436,
+     "score": 0.7872
+    },
+    {
+     "report": "microsoft-2026",
+     "page": 3,
+     "passage": 1307,
+     "score": 0.6976
+    }
+   ]
+  },
+  {
+   "id": "ms-headquarters-land",
+   "kind": "comparison",
+   "split": "test",
+   "method": "meaning",
+   "found": true,
+   "answered": true,
+   "seconds": 0.0799,
+   "hits": [
+    {
+     "report": "microsoft-2024",
+     "page": 36,
+     "passage": 2420,
+     "score": 0.7434
+    },
+    {
+     "report": "microsoft-2024",
+     "page": 45,
+     "passage": 2444,
+     "score": 0.7079
+    },
+    {
+     "report": "microsoft-2026",
+     "page": 31,
+     "passage": 1428,
+     "score": 0.7509
+    },
+    {
+     "report": "microsoft-2026",
+     "page": 34,
+     "passage": 1436,
+     "score": 0.6701
+    }
+   ]
+  },
+  {
+   "id": "both-auditor",
+   "kind": "comparison",
+   "split": "test",
+   "method": "meaning",
+   "found": false,
+   "answered": false,
+   "seconds": 0.0823,
+   "hits": [
+    {
+     "report": "nvidia-2025",
+     "page": 50,
+     "passage": 612,
+     "score": 0.6039
+    },
+    {
+     "report": "nvidia-2025",
+     "page": 50,
+     "passage": 613,
+     "score": 0.6001
+    },
+    {
+     "report": "microsoft-2025",
+     "page": 154,
+     "passage": 2263,
+     "score": 0.6109
+    },
+    {
+     "report": "microsoft-2025",
+     "page": 88,
+     "passage": 2032,
+     "score": 0.6091
+    }
+   ]
+  },
+  {
+   "id": "both-flexible-work",
+   "kind": "comparison",
+   "split": "test",
+   "method": "meaning",
+   "found": true,
+   "answered": true,
+   "seconds": 0.0764,
+   "hits": [
+    {
+     "report": "nvidia-2024",
+     "page": 12,
+     "passage": 971,
+     "score": 0.582
+    },
+    {
+     "report": "nvidia-2024",
+     "page": 3,
+     "passage": 928,
+     "score": 0.5632
+    },
+    {
+     "report": "microsoft-2024",
+     "page": 8,
+     "passage": 2300,
+     "score": 0.6229
+    },
+    {
+     "report": "microsoft-2024",
+     "page": 33,
+     "passage": 2409,
+     "score": 0.5857
+    }
+   ]
+  },
+  {
+   "id": "both-disasters",
+   "kind": "comparison",
+   "split": "test",
+   "method": "meaning",
+   "found": true,
+   "answered": true,
+   "seconds": 0.0755,
+   "hits": [
+    {
+     "report": "nvidia-2026",
+     "page": 21,
+     "passage": 100,
+     "score": 0.7778
+    },
+    {
+     "report": "nvidia-2026",
+     "page": 21,
+     "passage": 101,
+     "score": 0.7263
+    },
+    {
+     "report": "microsoft-2026",
+     "page": 27,
+     "passage": 1412,
+     "score": 0.7461
+    },
+    {
+     "report": "microsoft-2026",
+     "page": 27,
+     "passage": 1413,
+     "score": 0.7383
+    }
+   ]
+  },
+  {
+   "id": "no-ms26-water",
+   "kind": "unanswerable",
+   "split": "test",
+   "method": "meaning",
+   "found": null,
+   "answered": null,
+   "seconds": 0.04,
+   "hits": [
+    {
+     "report": "microsoft-2026",
+     "page": 23,
+     "passage": 1390,
+     "score": 0.6558
+    },
+    {
+     "report": "microsoft-2026",
+     "page": 34,
+     "passage": 1435,
+     "score": 0.6538
+    },
+    {
+     "report": "microsoft-2026",
+     "page": 39,
+     "passage": 1452,
+     "score": 0.6424
+    }
+   ]
+  },
+  {
+   "id": "no-nv26-units",
+   "kind": "unanswerable",
+   "split": "test",
+   "method": "meaning",
+   "found": null,
+   "answered": null,
+   "seconds": 0.0367,
+   "hits": [
+    {
+     "report": "nvidia-2026",
+     "page": 5,
+     "passage": 21,
+     "score": 0.7283
+    },
+    {
+     "report": "nvidia-2026",
+     "page": 4,
+     "passage": 15,
+     "score": 0.7196
+    },
+    {
+     "report": "nvidia-2026",
+     "page": 5,
+     "passage": 20,
+     "score": 0.7165
+    }
+   ]
+  },
+  {
+   "id": "no-ms25-ceo-pay",
+   "kind": "unanswerable",
+   "split": "test",
+   "method": "meaning",
+   "found": null,
+   "answered": null,
+   "seconds": 0.0392,
+   "hits": [
+    {
+     "report": "microsoft-2025",
+     "page": 156,
+     "passage": 2269,
+     "score": 0.6947
+    },
+    {
+     "report": "microsoft-2025",
+     "page": 98,
+     "passage": 2063,
+     "score": 0.6328
+    },
+    {
+     "report": "microsoft-2025",
+     "page": 154,
+     "passage": 2260,
+     "score": 0.5796
+    }
+   ]
+  },
+  {
+   "id": "no-nv25-salary",
+   "kind": "unanswerable",
+   "split": "test",
+   "method": "meaning",
+   "found": null,
+   "answered": null,
+   "seconds": 0.0384,
+   "hits": [
+    {
+     "report": "nvidia-2025",
+     "page": 52,
+     "passage": 620,
+     "score": 0.7601
+    },
+    {
+     "report": "nvidia-2025",
+     "page": 53,
+     "passage": 622,
+     "score": 0.738
+    },
+    {
+     "report": "nvidia-2025",
+     "page": 56,
+     "passage": 629,
+     "score": 0.7283
+    }
+   ]
+  },
+  {
+   "id": "no-ms24-game-pass",
+   "kind": "unanswerable",
+   "split": "test",
+   "method": "meaning",
+   "found": null,
+   "answered": null,
+   "seconds": 0.0363,
+   "hits": [
+    {
+     "report": "microsoft-2024",
+     "page": 13,
+     "passage": 2318,
+     "score": 0.699
+    },
+    {
+     "report": "microsoft-2024",
+     "page": 6,
+     "passage": 2290,
+     "score": 0.649
+    },
+    {
+     "report": "microsoft-2024",
+     "page": 13,
+     "passage": 2319,
+     "score": 0.6427
+    }
+   ]
+  },
+  {
+   "id": "no-nv26-women",
+   "kind": "unanswerable",
+   "split": "test",
+   "method": "meaning",
+   "found": null,
+   "answered": null,
+   "seconds": 0.037,
+   "hits": [
+    {
+     "report": "nvidia-2026",
+     "page": 5,
+     "passage": 20,
+     "score": 0.6885
+    },
+    {
+     "report": "nvidia-2026",
+     "page": 7,
+     "passage": 31,
+     "score": 0.6841
+    },
+    {
+     "report": "nvidia-2026",
+     "page": 36,
+     "passage": 179,
+     "score": 0.6834
+    }
+   ]
+  },
+  {
+   "id": "no-ms26-injuries",
+   "kind": "unanswerable",
+   "split": "test",
+   "method": "meaning",
+   "found": null,
+   "answered": null,
+   "seconds": 0.0407,
+   "hits": [
+    {
+     "report": "microsoft-2026",
+     "page": 9,
+     "passage": 1331,
+     "score": 0.6256
+    },
+    {
+     "report": "microsoft-2026",
+     "page": 98,
+     "passage": 1649,
+     "score": 0.6154
+    },
+    {
+     "report": "microsoft-2026",
+     "page": 38,
+     "passage": 1449,
+     "score": 0.6133
+    }
+   ]
+  },
+  {
+   "id": "no-ms25-lobbying",
+   "kind": "unanswerable",
+   "split": "test",
+   "method": "meaning",
+   "found": null,
+   "answered": null,
+   "seconds": 0.0382,
+   "hits": [
+    {
+     "report": "microsoft-2025",
+     "page": 35,
+     "passage": 1852,
+     "score": 0.6626
+    },
+    {
+     "report": "microsoft-2025",
+     "page": 85,
+     "passage": 2023,
+     "score": 0.6539
+    },
+    {
+     "report": "microsoft-2025",
+     "page": 39,
+     "passage": 1868,
+     "score": 0.6365
+    }
+   ]
+  },
+  {
+   "id": "no-nv24-price",
+   "kind": "unanswerable",
+   "split": "test",
+   "method": "meaning",
+   "found": null,
+   "answered": null,
+   "seconds": 0.0376,
+   "hits": [
+    {
+     "report": "nvidia-2024",
+     "page": 33,
+     "passage": 1083,
+     "score": 0.5851
+    },
+    {
+     "report": "nvidia-2024",
+     "page": 38,
+     "passage": 1106,
+     "score": 0.569
+    },
+    {
+     "report": "nvidia-2024",
+     "page": 58,
+     "passage": 1176,
+     "score": 0.5657
+    }
+   ]
+  },
+  {
+   "id": "no-nv25-successor",
+   "kind": "unanswerable",
+   "split": "test",
+   "method": "meaning",
+   "found": null,
+   "answered": null,
+   "seconds": 0.0392,
+   "hits": [
+    {
+     "report": "nvidia-2025",
+     "page": 127,
+     "passage": 908,
+     "score": 0.5791
+    },
+    {
+     "report": "nvidia-2025",
+     "page": 13,
+     "passage": 437,
+     "score": 0.571
+    },
+    {
+     "report": "nvidia-2025",
+     "page": 13,
+     "passage": 438,
+     "score": 0.554
+    }
+   ]
+  },
+  {
+   "id": "nv24-staff-leaving",
+   "kind": "single",
+   "split": "test",
+   "method": "both",
+   "found": false,
+   "answered": false,
+   "seconds": 0.185,
+   "hits": [
+    {
+     "report": "nvidia-2024",
+     "page": 55,
+     "passage": 1160,
+     "score": 0.0315
+    },
+    {
+     "report": "nvidia-2024",
+     "page": 60,
+     "passage": 1185,
+     "score": 0.0297
+    },
+    {
+     "report": "nvidia-2024",
+     "page": 50,
+     "passage": 1147,
+     "score": 0.0295
+    }
+   ]
+  },
+  {
+   "id": "nv24-restricted-chips",
+   "kind": "single",
+   "split": "test",
+   "method": "both",
+   "found": true,
+   "answered": true,
+   "seconds": 0.1902,
+   "hits": [
+    {
+     "report": "nvidia-2024",
+     "page": 10,
+     "passage": 960,
+     "score": 0.0328
+    },
+    {
+     "report": "nvidia-2024",
+     "page": 10,
+     "passage": 959,
+     "score": 0.032
+    },
+    {
+     "report": "nvidia-2024",
+     "page": 35,
+     "passage": 1089,
+     "score": 0.032
+    }
+   ]
+  },
+  {
+   "id": "nv24-equipment-life",
+   "kind": "single",
+   "split": "test",
+   "method": "both",
+   "found": true,
+   "answered": false,
+   "seconds": 0.1915,
+   "hits": [
+    {
+     "report": "nvidia-2024",
+     "page": 55,
+     "passage": 1160,
+     "score": 0.0328
+    },
+    {
+     "report": "nvidia-2024",
+     "page": 6,
+     "passage": 940,
+     "score": 0.0295
+    },
+    {
+     "report": "nvidia-2024",
+     "page": 15,
+     "passage": 984,
+     "score": 0.0288
+    }
+   ]
+  },
+  {
+   "id": "nv24-home-working",
+   "kind": "single",
+   "split": "test",
+   "method": "both",
+   "found": true,
+   "answered": true,
+   "seconds": 0.1016,
+   "hits": [
+    {
+     "report": "nvidia-2024",
+     "page": 12,
+     "passage": 971,
+     "score": 0.0318
+    },
+    {
+     "report": "nvidia-2024",
+     "page": 11,
+     "passage": 966,
+     "score": 0.0308
+    },
+    {
+     "report": "nvidia-2024",
+     "page": 11,
+     "passage": 968,
+     "score": 0.0301
+    }
+   ]
+  },
+  {
+   "id": "nv24-crypto",
+   "kind": "single",
+   "split": "test",
+   "method": "both",
+   "found": true,
+   "answered": true,
+   "seconds": 0.1818,
+   "hits": [
+    {
+     "report": "nvidia-2024",
+     "page": 17,
+     "passage": 996,
+     "score": 0.0328
+    },
+    {
+     "report": "nvidia-2024",
+     "page": 17,
+     "passage": 995,
+     "score": 0.0318
+    },
+    {
+     "report": "nvidia-2024",
+     "page": 6,
+     "passage": 940,
+     "score": 0.0284
+    }
+   ]
+  },
+  {
+   "id": "nv24-warranty",
+   "kind": "single",
+   "split": "test",
+   "method": "both",
+   "found": false,
+   "answered": false,
+   "seconds": 0.189,
+   "hits": [
+    {
+     "report": "nvidia-2024",
+     "page": 19,
+     "passage": 1003,
+     "score": 0.032
+    },
+    {
+     "report": "nvidia-2024",
+     "page": 6,
+     "passage": 940,
+     "score": 0.029
+    },
+    {
+     "report": "nvidia-2024",
+     "page": 5,
+     "passage": 934,
+     "score": 0.0164
+    }
+   ]
+  },
+  {
+   "id": "nv25-stock-split",
+   "kind": "single",
+   "split": "test",
+   "method": "both",
+   "found": true,
+   "answered": true,
+   "seconds": 0.1395,
+   "hits": [
+    {
+     "report": "nvidia-2025",
+     "page": 57,
+     "passage": 633,
+     "score": 0.0328
+    },
+    {
+     "report": "nvidia-2025",
+     "page": 55,
+     "passage": 625,
+     "score": 0.0306
+    },
+    {
+     "report": "nvidia-2025",
+     "page": 65,
+     "passage": 668,
+     "score": 0.0294
+    }
+   ]
+  },
+  {
+   "id": "nv25-blackwell-margin",
+   "kind": "single",
+   "split": "test",
+   "method": "both",
+   "found": false,
+   "answered": false,
+   "seconds": 0.1554,
+   "hits": [
+    {
+     "report": "nvidia-2025",
+     "page": 69,
+     "passage": 680,
+     "score": 0.0292
+    },
+    {
+     "report": "nvidia-2025",
+     "page": 52,
+     "passage": 620,
+     "score": 0.0286
+    },
+    {
+     "report": "nvidia-2025",
+     "page": 38,
+     "passage": 571,
+     "score": 0.0284
+    }
+   ]
+  },
+  {
+   "id": "nv25-memory-suppliers",
+   "kind": "single",
+   "split": "test",
+   "method": "both",
+   "found": false,
+   "answered": false,
+   "seconds": 0.1555,
+   "hits": [
+    {
+     "report": "nvidia-2025",
+     "page": 4,
+     "passage": 390,
+     "score": 0.0298
+    },
+    {
+     "report": "nvidia-2025",
+     "page": 123,
+     "passage": 896,
+     "score": 0.0277
+    },
+    {
+     "report": "nvidia-2025",
+     "page": 57,
+     "passage": 633,
+     "score": 0.0274
+    }
+   ]
+  },
+  {
+   "id": "nv25-israel",
+   "kind": "single",
+   "split": "test",
+   "method": "both",
+   "found": true,
+   "answered": true,
+   "seconds": 0.1601,
+   "hits": [
+    {
+     "report": "nvidia-2025",
+     "page": 22,
+     "passage": 481,
+     "score": 0.032
+    },
+    {
+     "report": "nvidia-2025",
+     "page": 12,
+     "passage": 434,
+     "score": 0.0313
+    },
+    {
+     "report": "nvidia-2025",
+     "page": 38,
+     "passage": 569,
+     "score": 0.0307
+    }
+   ]
+  },
+  {
+   "id": "nv25-shareholder-lawsuit",
+   "kind": "single",
+   "split": "test",
+   "method": "both",
+   "found": true,
+   "answered": true,
+   "seconds": 0.1336,
+   "hits": [
+    {
+     "report": "nvidia-2025",
+     "page": 3,
+     "passage": 389,
+     "score": 0.0297
+    },
+    {
+     "report": "nvidia-2025",
+     "page": 3,
+     "passage": 386,
+     "score": 0.0164
+    },
+    {
+     "report": "nvidia-2025",
+     "page": 74,
+     "passage": 701,
+     "score": 0.0164
+    }
+   ]
+  },
+  {
+   "id": "nv26-h20-stock",
+   "kind": "single",
+   "split": "test",
+   "method": "both",
+   "found": true,
+   "answered": false,
+   "seconds": 0.1876,
+   "hits": [
+    {
+     "report": "nvidia-2026",
+     "page": 10,
+     "passage": 48,
+     "score": 0.0325
+    },
+    {
+     "report": "nvidia-2026",
+     "page": 27,
+     "passage": 134,
+     "score": 0.0295
+    },
+    {
+     "report": "nvidia-2026",
+     "page": 28,
+     "passage": 140,
+     "score": 0.0292
+    }
+   ]
+  },
+  {
+   "id": "nv26-groq",
+   "kind": "single",
+   "split": "test",
+   "method": "both",
+   "found": true,
+   "answered": true,
+   "seconds": 0.0986,
+   "hits": [
+    {
+     "report": "nvidia-2026",
+     "page": 61,
+     "passage": 272,
+     "score": 0.0328
+    },
+    {
+     "report": "nvidia-2026",
+     "page": 4,
+     "passage": 13,
+     "score": 0.0296
+    },
+    {
+     "report": "nvidia-2026",
+     "page": 7,
+     "passage": 31,
+     "score": 0.028
+    }
+   ]
+  },
+  {
+   "id": "nv26-biggest-buyers",
+   "kind": "single",
+   "split": "test",
+   "method": "both",
+   "found": false,
+   "answered": false,
+   "seconds": 0.1157,
+   "hits": [
+    {
+     "report": "nvidia-2026",
+     "page": 6,
+     "passage": 26,
+     "score": 0.0315
+    },
+    {
+     "report": "nvidia-2026",
+     "page": 4,
+     "passage": 13,
+     "score": 0.0281
+    },
+    {
+     "report": "nvidia-2026",
+     "page": 7,
+     "passage": 31,
+     "score": 0.0271
+    }
+   ]
+  },
+  {
+   "id": "nv26-staff-recommendations",
+   "kind": "single",
+   "split": "test",
+   "method": "both",
+   "found": true,
+   "answered": true,
+   "seconds": 0.138,
+   "hits": [
+    {
+     "report": "nvidia-2026",
+     "page": 11,
+     "passage": 55,
+     "score": 0.032
+    },
+    {
+     "report": "nvidia-2026",
+     "page": 29,
+     "passage": 151,
+     "score": 0.0315
+    },
+    {
+     "report": "nvidia-2026",
+     "page": 4,
+     "passage": 18,
+     "score": 0.0164
+    }
+   ]
+  },
+  {
+   "id": "nv26-china-ruling",
+   "kind": "single",
+   "split": "test",
+   "method": "both",
+   "found": false,
+   "answered": false,
+   "seconds": 0.152,
+   "hits": [
+    {
+     "report": "nvidia-2026",
+     "page": 25,
+     "passage": 122,
+     "score": 0.0315
+    },
+    {
+     "report": "nvidia-2026",
+     "page": 27,
+     "passage": 134,
+     "score": 0.0308
+    },
+    {
+     "report": "nvidia-2026",
+     "page": 36,
+     "passage": 178,
+     "score": 0.0305
+    }
+   ]
+  },
+  {
+   "id": "ms24-activision",
+   "kind": "single",
+   "split": "test",
+   "method": "both",
+   "found": true,
+   "answered": true,
+   "seconds": 0.1292,
+   "hits": [
+    {
+     "report": "microsoft-2024",
+     "page": 39,
+     "passage": 2428,
+     "score": 0.0318
+    },
+    {
+     "report": "microsoft-2024",
+     "page": 76,
+     "passage": 2545,
+     "score": 0.0317
+    },
+    {
+     "report": "microsoft-2024",
+     "page": 6,
+     "passage": 2290,
+     "score": 0.0313
+    }
+   ]
+  },
+  {
+   "id": "ms24-email-attack",
+   "kind": "single",
+   "split": "test",
+   "method": "both",
+   "found": true,
+   "answered": true,
+   "seconds": 0.1697,
+   "hits": [
+    {
+     "report": "microsoft-2024",
+     "page": 23,
+     "passage": 2359,
+     "score": 0.0325
+    },
+    {
+     "report": "microsoft-2024",
+     "page": 24,
+     "passage": 2364,
+     "score": 0.0323
+    },
+    {
+     "report": "microsoft-2024",
+     "page": 23,
+     "passage": 2360,
+     "score": 0.0306
+    }
+   ]
+  },
+  {
+   "id": "ms24-headquarters-land",
+   "kind": "single",
+   "split": "test",
+   "method": "both",
+   "found": true,
+   "answered": true,
+   "seconds": 0.1284,
+   "hits": [
+    {
+     "report": "microsoft-2024",
+     "page": 36,
+     "passage": 2420,
+     "score": 0.0328
+    },
+    {
+     "report": "microsoft-2024",
+     "page": 76,
+     "passage": 2544,
+     "score": 0.0286
+    },
+    {
+     "report": "microsoft-2024",
+     "page": 6,
+     "passage": 2292,
+     "score": 0.0161
+    }
+   ]
+  },
+  {
+   "id": "ms24-best-quarter",
+   "kind": "single",
+   "split": "test",
+   "method": "both",
+   "found": false,
+   "answered": false,
+   "seconds": 0.2047,
+   "hits": [
+    {
+     "report": "microsoft-2024",
+     "page": 39,
+     "passage": 2427,
+     "score": 0.0306
+    },
+    {
+     "report": "microsoft-2024",
+     "page": 6,
+     "passage": 2290,
+     "score": 0.0292
+    },
+    {
+     "report": "microsoft-2024",
+     "page": 4,
+     "passage": 2283,
+     "score": 0.0164
+    }
+   ]
+  },
+  {
+   "id": "ms24-tax-dispute",
+   "kind": "single",
+   "split": "test",
+   "method": "both",
+   "found": false,
+   "answered": false,
+   "seconds": 0.1925,
+   "hits": [
+    {
+     "report": "microsoft-2024",
+     "page": 7,
+     "passage": 2295,
+     "score": 0.0285
+    },
+    {
+     "report": "microsoft-2024",
+     "page": 89,
+     "passage": 2591,
+     "score": 0.0255
+    },
+    {
+     "report": "microsoft-2024",
+     "page": 17,
+     "passage": 2333,
+     "score": 0.0164
+    }
+   ]
+  },
+  {
+   "id": "ms25-openai-benefits",
+   "kind": "single",
+   "split": "test",
+   "method": "both",
+   "found": true,
+   "answered": true,
+   "seconds": 0.1377,
+   "hits": [
+    {
+     "report": "microsoft-2025",
+     "page": 35,
+     "passage": 1854,
+     "score": 0.0328
+    },
+    {
+     "report": "microsoft-2025",
+     "page": 35,
+     "passage": 1853,
+     "score": 0.0323
+    },
+    {
+     "report": "microsoft-2025",
+     "page": 18,
+     "passage": 1781,
+     "score": 0.0306
+    }
+   ]
+  },
+  {
+   "id": "ms25-hacking-groups",
+   "kind": "single",
+   "split": "test",
+   "method": "both",
+   "found": true,
+   "answered": true,
+   "seconds": 0.1229,
+   "hits": [
+    {
+     "report": "microsoft-2025",
+     "page": 30,
+     "passage": 1838,
+     "score": 0.0313
+    },
+    {
+     "report": "microsoft-2025",
+     "page": 152,
+     "passage": 2258,
+     "score": 0.0282
+    },
+    {
+     "report": "microsoft-2025",
+     "page": 97,
+     "passage": 2059,
+     "score": 0.0258
+    }
+   ]
+  },
+  {
+   "id": "ms25-linkedin-fine",
+   "kind": "single",
+   "split": "test",
+   "method": "both",
+   "found": true,
+   "answered": true,
+   "seconds": 0.0918,
+   "hits": [
+    {
+     "report": "microsoft-2025",
+     "page": 78,
+     "passage": 1998,
+     "score": 0.0328
+    },
+    {
+     "report": "microsoft-2025",
+     "page": 6,
+     "passage": 1738,
+     "score": 0.0302
+    },
+    {
+     "report": "microsoft-2025",
+     "page": 23,
+     "passage": 1804,
+     "score": 0.0298
+    }
+   ]
+  },
+  {
+   "id": "ms25-datacenter-needs",
+   "kind": "single",
+   "split": "test",
+   "method": "both",
+   "found": true,
+   "answered": true,
+   "seconds": 0.1239,
+   "hits": [
+    {
+     "report": "microsoft-2025",
+     "page": 23,
+     "passage": 1805,
+     "score": 0.0325
+    },
+    {
+     "report": "microsoft-2025",
+     "page": 10,
+     "passage": 1753,
+     "score": 0.0325
+    },
+    {
+     "report": "microsoft-2025",
+     "page": 36,
+     "passage": 1856,
+     "score": 0.0308
+    }
+   ]
+  },
+  {
+   "id": "ms25-auditor",
+   "kind": "single",
+   "split": "test",
+   "method": "both",
+   "found": false,
+   "answered": false,
+   "seconds": 0.1854,
+   "hits": [
+    {
+     "report": "microsoft-2025",
+     "page": 90,
+     "passage": 2037,
+     "score": 0.0311
+    },
+    {
+     "report": "microsoft-2025",
+     "page": 86,
+     "passage": 2025,
+     "score": 0.031
+    },
+    {
+     "report": "microsoft-2025",
+     "page": 98,
+     "passage": 2063,
+     "score": 0.0276
+    }
+   ]
+  },
+  {
+   "id": "ms26-climate-goals",
+   "kind": "single",
+   "split": "test",
+   "method": "both",
+   "found": false,
+   "answered": false,
+   "seconds": 0.1297,
+   "hits": [
+    {
+     "report": "microsoft-2026",
+     "page": 5,
+     "passage": 1313,
+     "score": 0.032
+    },
+    {
+     "report": "microsoft-2026",
+     "page": 13,
+     "passage": 1345,
+     "score": 0.0289
+    },
+    {
+     "report": "microsoft-2026",
+     "page": 24,
+     "passage": 1399,
+     "score": 0.0164
+    }
+   ]
+  },
+  {
+   "id": "ms26-openai-stake",
+   "kind": "single",
+   "split": "test",
+   "method": "both",
+   "found": true,
+   "answered": true,
+   "seconds": 0.1444,
+   "hits": [
+    {
+     "report": "microsoft-2026",
+     "page": 34,
+     "passage": 1436,
+     "score": 0.0328
+    },
+    {
+     "report": "microsoft-2026",
+     "page": 60,
+     "passage": 1522,
+     "score": 0.032
+    },
+    {
+     "report": "microsoft-2026",
+     "page": 37,
+     "passage": 1445,
+     "score": 0.0313
+    }
+   ]
+  },
+  {
+   "id": "ms26-buyback-left",
+   "kind": "single",
+   "split": "test",
+   "method": "both",
+   "found": true,
+   "answered": true,
+   "seconds": 0.1409,
+   "hits": [
+    {
+     "report": "microsoft-2026",
+     "page": 79,
+     "passage": 1590,
+     "score": 0.0325
+    },
+    {
+     "report": "microsoft-2026",
+     "page": 80,
+     "passage": 1591,
+     "score": 0.032
+    },
+    {
+     "report": "microsoft-2026",
+     "page": 79,
+     "passage": 1589,
+     "score": 0.0318
+    }
+   ]
+  },
+  {
+   "id": "ms26-staff-abroad",
+   "kind": "single",
+   "split": "test",
+   "method": "both",
+   "found": false,
+   "answered": false,
+   "seconds": 0.1314,
+   "hits": [
+    {
+     "report": "microsoft-2026",
+     "page": 8,
+     "passage": 1327,
+     "score": 0.0296
+    },
+    {
+     "report": "microsoft-2026",
+     "page": 34,
+     "passage": 1435,
+     "score": 0.0294
+    },
+    {
+     "report": "microsoft-2026",
+     "page": 3,
+     "passage": 1307,
+     "score": 0.0294
+    }
+   ]
+  },
+  {
+   "id": "nv-staff-numbers",
+   "kind": "comparison",
+   "split": "test",
+   "method": "both",
+   "found": false,
+   "answered": false,
+   "seconds": 0.3842,
+   "hits": [
+    {
+     "report": "nvidia-2024",
+     "page": 11,
+     "passage": 966,
+     "score": 0.0318
+    },
+    {
+     "report": "nvidia-2024",
+     "page": 62,
+     "passage": 1194,
+     "score": 0.0309
+    },
+    {
+     "report": "nvidia-2026",
+     "page": 5,
+     "passage": 20,
+     "score": 0.0313
+    },
+    {
+     "report": "nvidia-2026",
+     "page": 62,
+     "passage": 278,
+     "score": 0.0297
+    }
+   ]
+  },
+  {
+   "id": "nv-turnover",
+   "kind": "comparison",
+   "split": "test",
+   "method": "both",
+   "found": false,
+   "answered": false,
+   "seconds": 0.3864,
+   "hits": [
+    {
+     "report": "nvidia-2025",
+     "page": 12,
+     "passage": 432,
+     "score": 0.0295
+    },
+    {
+     "report": "nvidia-2025",
+     "page": 73,
+     "passage": 698,
+     "score": 0.0291
+    },
+    {
+     "report": "nvidia-2026",
+     "page": 71,
+     "passage": 307,
+     "score": 0.0303
+    },
+    {
+     "report": "nvidia-2026",
+     "page": 5,
+     "passage": 20,
+     "score": 0.0294
+    }
+   ]
+  },
+  {
+   "id": "nv-buyback-left",
+   "kind": "comparison",
+   "split": "test",
+   "method": "both",
+   "found": false,
+   "answered": false,
+   "seconds": 0.3792,
+   "hits": [
+    {
+     "report": "nvidia-2025",
+     "page": 57,
+     "passage": 633,
+     "score": 0.0291
+    },
+    {
+     "report": "nvidia-2025",
+     "page": 124,
+     "passage": 901,
+     "score": 0.027
+    },
+    {
+     "report": "nvidia-2026",
+     "page": 87,
+     "passage": 361,
+     "score": 0.0315
+    },
+    {
+     "report": "nvidia-2026",
+     "page": 87,
+     "passage": 360,
+     "score": 0.0272
+    }
+   ]
+  },
+  {
+   "id": "nv-israel-staff",
+   "kind": "comparison",
+   "split": "test",
+   "method": "both",
+   "found": false,
+   "answered": false,
+   "seconds": 0.3719,
+   "hits": [
+    {
+     "report": "nvidia-2024",
+     "page": 86,
+     "passage": 1269,
+     "score": 0.0306
+    },
+    {
+     "report": "nvidia-2024",
+     "page": 11,
+     "passage": 966,
+     "score": 0.0303
+    },
+    {
+     "report": "nvidia-2025",
+     "page": 125,
+     "passage": 903,
+     "score": 0.0318
+    },
+    {
+     "report": "nvidia-2025",
+     "page": 38,
+     "passage": 569,
+     "score": 0.0304
+    }
+   ]
+  },
+  {
+   "id": "ms-threat-groups",
+   "kind": "comparison",
+   "split": "test",
+   "method": "both",
+   "found": true,
+   "answered": true,
+   "seconds": 0.3821,
+   "hits": [
+    {
+     "report": "microsoft-2024",
+     "page": 23,
+     "passage": 2359,
+     "score": 0.0325
+    },
+    {
+     "report": "microsoft-2024",
+     "page": 34,
+     "passage": 2414,
+     "score": 0.0323
+    },
+    {
+     "report": "microsoft-2025",
+     "page": 30,
+     "passage": 1838,
+     "score": 0.0325
+    },
+    {
+     "report": "microsoft-2025",
+     "page": 19,
+     "passage": 1784,
+     "score": 0.0325
+    }
+   ]
+  },
+  {
+   "id": "ms-openai-rights",
+   "kind": "comparison",
+   "split": "test",
+   "method": "both",
+   "found": true,
+   "answered": true,
+   "seconds": 0.3193,
+   "hits": [
+    {
+     "report": "microsoft-2025",
+     "page": 35,
+     "passage": 1854,
+     "score": 0.0328
+    },
+    {
+     "report": "microsoft-2025",
+     "page": 35,
+     "passage": 1853,
+     "score": 0.0318
+    },
+    {
+     "report": "microsoft-2026",
+     "page": 34,
+     "passage": 1436,
+     "score": 0.0328
+    },
+    {
+     "report": "microsoft-2026",
+     "page": 60,
+     "passage": 1522,
+     "score": 0.032
+    }
+   ]
+  },
+  {
+   "id": "ms-headquarters-land",
+   "kind": "comparison",
+   "split": "test",
+   "method": "both",
+   "found": true,
+   "answered": true,
+   "seconds": 0.3854,
+   "hits": [
+    {
+     "report": "microsoft-2024",
+     "page": 36,
+     "passage": 2420,
+     "score": 0.0328
+    },
+    {
+     "report": "microsoft-2024",
+     "page": 77,
+     "passage": 2547,
+     "score": 0.0274
+    },
+    {
+     "report": "microsoft-2026",
+     "page": 31,
+     "passage": 1428,
+     "score": 0.0328
+    },
+    {
+     "report": "microsoft-2026",
+     "page": 85,
+     "passage": 1609,
+     "score": 0.0276
+    }
+   ]
+  },
+  {
+   "id": "both-auditor",
+   "kind": "comparison",
+   "split": "test",
+   "method": "both",
+   "found": false,
+   "answered": false,
+   "seconds": 0.3146,
+   "hits": [
+    {
+     "report": "nvidia-2025",
+     "page": 127,
+     "passage": 908,
+     "score": 0.0277
+    },
+    {
+     "report": "nvidia-2025",
+     "page": 128,
+     "passage": 912,
+     "score": 0.0272
+    },
+    {
+     "report": "microsoft-2025",
+     "page": 48,
+     "passage": 1901,
+     "score": 0.0323
+    },
+    {
+     "report": "microsoft-2025",
+     "page": 88,
+     "passage": 2032,
+     "score": 0.0323
+    }
+   ]
+  },
+  {
+   "id": "both-flexible-work",
+   "kind": "comparison",
+   "split": "test",
+   "method": "both",
+   "found": true,
+   "answered": true,
+   "seconds": 0.3565,
+   "hits": [
+    {
+     "report": "nvidia-2024",
+     "page": 12,
+     "passage": 971,
+     "score": 0.0328
+    },
+    {
+     "report": "nvidia-2024",
+     "page": 48,
+     "passage": 1140,
+     "score": 0.0274
+    },
+    {
+     "report": "microsoft-2024",
+     "page": 8,
+     "passage": 2300,
+     "score": 0.0328
+    },
+    {
+     "report": "microsoft-2024",
+     "page": 33,
+     "passage": 2410,
+     "score": 0.031
+    }
+   ]
+  },
+  {
+   "id": "both-disasters",
+   "kind": "comparison",
+   "split": "test",
+   "method": "both",
+   "found": true,
+   "answered": true,
+   "seconds": 0.3316,
+   "hits": [
+    {
+     "report": "nvidia-2026",
+     "page": 21,
+     "passage": 100,
+     "score": 0.0328
+    },
+    {
+     "report": "nvidia-2026",
+     "page": 21,
+     "passage": 101,
+     "score": 0.032
+    },
+    {
+     "report": "microsoft-2026",
+     "page": 27,
+     "passage": 1412,
+     "score": 0.0325
+    },
+    {
+     "report": "microsoft-2026",
+     "page": 28,
+     "passage": 1416,
+     "score": 0.0317
+    }
+   ]
+  },
+  {
+   "id": "no-ms26-water",
+   "kind": "unanswerable",
+   "split": "test",
+   "method": "both",
+   "found": null,
+   "answered": null,
+   "seconds": 0.1804,
+   "hits": [
+    {
+     "report": "microsoft-2026",
+     "page": 23,
+     "passage": 1391,
+     "score": 0.0315
+    },
+    {
+     "report": "microsoft-2026",
+     "page": 4,
+     "passage": 1309,
+     "score": 0.0315
+    },
+    {
+     "report": "microsoft-2026",
+     "page": 34,
+     "passage": 1435,
+     "score": 0.0311
+    }
+   ]
+  },
+  {
+   "id": "no-nv26-units",
+   "kind": "unanswerable",
+   "split": "test",
+   "method": "both",
+   "found": null,
+   "answered": null,
+   "seconds": 0.1766,
+   "hits": [
+    {
+     "report": "nvidia-2026",
+     "page": 36,
+     "passage": 178,
+     "score": 0.0315
+    },
+    {
+     "report": "nvidia-2026",
+     "page": 5,
+     "passage": 21,
+     "score": 0.0303
+    },
+    {
+     "report": "nvidia-2026",
+     "page": 4,
+     "passage": 13,
+     "score": 0.03
+    }
+   ]
+  },
+  {
+   "id": "no-ms25-ceo-pay",
+   "kind": "unanswerable",
+   "split": "test",
+   "method": "both",
+   "found": null,
+   "answered": null,
+   "seconds": 0.1466,
+   "hits": [
+    {
+     "report": "microsoft-2025",
+     "page": 156,
+     "passage": 2269,
+     "score": 0.0328
+    },
+    {
+     "report": "microsoft-2025",
+     "page": 98,
+     "passage": 2063,
+     "score": 0.0323
+    },
+    {
+     "report": "microsoft-2025",
+     "page": 101,
+     "passage": 2067,
+     "score": 0.031
+    }
+   ]
+  },
+  {
+   "id": "no-nv25-salary",
+   "kind": "unanswerable",
+   "split": "test",
+   "method": "both",
+   "found": null,
+   "answered": null,
+   "seconds": 0.1301,
+   "hits": [
+    {
+     "report": "nvidia-2025",
+     "page": 65,
+     "passage": 668,
+     "score": 0.032
+    },
+    {
+     "report": "nvidia-2025",
+     "page": 52,
+     "passage": 620,
+     "score": 0.0164
+    },
+    {
+     "report": "nvidia-2025",
+     "page": 63,
+     "passage": 660,
+     "score": 0.0161
+    }
+   ]
+  },
+  {
+   "id": "no-ms24-game-pass",
+   "kind": "unanswerable",
+   "split": "test",
+   "method": "both",
+   "found": null,
+   "answered": null,
+   "seconds": 0.1036,
+   "hits": [
+    {
+     "report": "microsoft-2024",
+     "page": 13,
+     "passage": 2318,
+     "score": 0.0328
+    },
+    {
+     "report": "microsoft-2024",
+     "page": 6,
+     "passage": 2290,
+     "score": 0.0323
+    },
+    {
+     "report": "microsoft-2024",
+     "page": 13,
+     "passage": 2319,
+     "score": 0.0308
+    }
+   ]
+  },
+  {
+   "id": "no-nv26-women",
+   "kind": "unanswerable",
+   "split": "test",
+   "method": "both",
+   "found": null,
+   "answered": null,
+   "seconds": 0.1174,
+   "hits": [
+    {
+     "report": "nvidia-2026",
+     "page": 7,
+     "passage": 31,
+     "score": 0.03
+    },
+    {
+     "report": "nvidia-2026",
+     "page": 5,
+     "passage": 20,
+     "score": 0.0292
+    },
+    {
+     "report": "nvidia-2026",
+     "page": 4,
+     "passage": 13,
+     "score": 0.0286
+    }
+   ]
+  },
+  {
+   "id": "no-ms26-injuries",
+   "kind": "unanswerable",
+   "split": "test",
+   "method": "both",
+   "found": null,
+   "answered": null,
+   "seconds": 0.1445,
+   "hits": [
+    {
+     "report": "microsoft-2026",
+     "page": 98,
+     "passage": 1649,
+     "score": 0.0298
+    },
+    {
+     "report": "microsoft-2026",
+     "page": 21,
+     "passage": 1383,
+     "score": 0.0258
+    },
+    {
+     "report": "microsoft-2026",
+     "page": 28,
+     "passage": 1419,
+     "score": 0.0164
+    }
+   ]
+  },
+  {
+   "id": "no-ms25-lobbying",
+   "kind": "unanswerable",
+   "split": "test",
+   "method": "both",
+   "found": null,
+   "answered": null,
+   "seconds": 0.1068,
+   "hits": [
+    {
+     "report": "microsoft-2025",
+     "page": 35,
+     "passage": 1852,
+     "score": 0.0296
+    },
+    {
+     "report": "microsoft-2025",
+     "page": 39,
+     "passage": 1868,
+     "score": 0.0294
+    },
+    {
+     "report": "microsoft-2025",
+     "page": 39,
+     "passage": 1867,
+     "score": 0.0289
+    }
+   ]
+  },
+  {
+   "id": "no-nv24-price",
+   "kind": "unanswerable",
+   "split": "test",
+   "method": "both",
+   "found": null,
+   "answered": null,
+   "seconds": 0.2233,
+   "hits": [
+    {
+     "report": "nvidia-2024",
+     "page": 35,
+     "passage": 1089,
+     "score": 0.0318
+    },
+    {
+     "report": "nvidia-2024",
+     "page": 58,
+     "passage": 1176,
+     "score": 0.0304
+    },
+    {
+     "report": "nvidia-2024",
+     "page": 58,
+     "passage": 1177,
+     "score": 0.0277
+    }
+   ]
+  },
+  {
+   "id": "no-nv25-successor",
+   "kind": "unanswerable",
+   "split": "test",
+   "method": "both",
+   "found": null,
+   "answered": null,
+   "seconds": 0.1399,
+   "hits": [
+    {
+     "report": "nvidia-2025",
+     "page": 13,
+     "passage": 437,
+     "score": 0.0325
+    },
+    {
+     "report": "nvidia-2025",
+     "page": 127,
+     "passage": 908,
+     "score": 0.0325
+    },
+    {
+     "report": "nvidia-2025",
+     "page": 87,
+     "passage": 745,
+     "score": 0.0296
+    }
+   ]
+  }
+ ]
+}
