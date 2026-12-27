@@ -74,9 +74,10 @@ def test_each_passage_is_numbered_and_names_its_report_and_page():
     assert "[2] Other 2024, page 12:\nSales rose." in user["content"]
 
 
-def test_passages_come_before_the_question():
+def test_the_question_comes_before_and_after_the_passages():
     _, user = build_messages("Did debt fall?", [source(1)])
-    assert user["content"].index("Debt fell.") < user["content"].index("Did debt fall?")
+    before, after = user["content"].split("Debt fell.")
+    assert "Did debt fall?" in before and after.endswith("Did debt fall?")
 
 
 def test_square_brackets_in_a_report_cannot_look_like_citations():
