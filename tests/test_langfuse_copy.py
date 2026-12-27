@@ -9,6 +9,7 @@ import pytest
 from evals import langfuse_copy
 from evals.langfuse_copy import DATASET, connect, copy_in_time, copy_run, copy_safely
 from evals.questions import Expected, Question
+from rag import traces
 
 QUESTIONS = [
     Question("staff", "single", "test", "How many staff?", ("acme-2024",),
@@ -120,7 +121,7 @@ def test_one_key_without_the_other_is_a_mistake(env):
 
 
 def test_keys_and_address_come_from_the_file(env, monkeypatch):
-    monkeypatch.setattr(langfuse_copy, "Langfuse", lambda **given: given)
+    monkeypatch.setattr(traces, "Langfuse", lambda **given: given)
     given = connect(env("pk-test", "sk-test"))
     assert (given["public_key"], given["secret_key"], given["base_url"]) == ("pk-test", "sk-test", "https://langfuse.test")
 
@@ -343,7 +344,7 @@ def test_a_missing_link_is_explained(results, capsys):
 
 
 def test_a_setting_outside_the_file_wins(env, monkeypatch):
-    monkeypatch.setattr(langfuse_copy, "Langfuse", lambda **given: given)
+    monkeypatch.setattr(traces, "Langfuse", lambda **given: given)
     monkeypatch.setenv("LANGFUSE_BASE_URL", "https://other.test")
     given = connect(env("pk-test", "sk-test"))
     assert given["base_url"] == "https://other.test" and given["timeout"] <= 20

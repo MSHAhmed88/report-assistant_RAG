@@ -3,15 +3,20 @@
 Qwen writes the answer. Everything that can be checked without understanding the text is checked here by ordinary code.
 """
 import re
+import threading
 import time
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass
+from typing import TYPE_CHECKING
 
 from rag.index import RERANKED, ReportIndex
 from rag.ingest import ReportError
 from rag.keywords import Hit, Report, useful_words
 from shared.llm_client import LLMClient, LLMError, Sampling
 from shared.performance import ReplyStats, measure
+
+if TYPE_CHECKING:
+    from rag.traces import Traces  # which needs this file
 
 CONTEXT = 2048  # tokens Qwen can read and write in total. Keep the same as in scripts/start_qwen.sh
 REPLY = 400  # of those, kept for the answer
@@ -134,9 +139,28 @@ def names_no_topic(question: str, companies: list[str]) -> bool:
 
 
 class Assistant:
-    def __init__(self, index: ReportIndex, client: LLMClient):
+    def __init__(self, index: ReportIndex, client: LLMClient, traces: "Traces | None" = None):
         self.index = index
         self.client = client
+        self.traces = traces
+        self._saving = threading.Lock()  # so that a report being removed can't miss an answer that is just being saved
+
+    def remove(self, report_id: int) -> str | None:
+        """Remove a report and every record that quotes it. Returns a message if the copies in Langfuse must wait."""
+        self.index.remove(report_id)
+        if self.traces is None:
+            return None
+        with self._saving:
+            self.traces.remove_report(report_id)
+        return self.traces.finish_deleting()
+
+    def tidy_up(self) -> str | None:
+        """Finish what a crash or a lost connection left undone. Call this when the app starts."""
+        if self.traces is None:
+            return None
+        with self._saving:
+            self.traces.keep_only({report.id for report in self.index.reports()})
+        return self.traces.finish_deleting()
 
     def ask(self, question: str, report_ids: list[int]) -> Iterator[list[Source] | str | Answer]:
         """Give the sources, then the reply piece by piece, then the checked Answer, whose text replaces the pieces.
@@ -156,12 +180,12 @@ class Assistant:
             return Answer(question, chosen, text, [], [], found, Checks([], [], []), refused_by, None, seconds, None)
 
         if len(chosen) == 2 and names_no_topic(question, [reports[i].company for i in chosen]):
-            yield refuse(NAME_A_TOPIC, "topic", [], None)
+            yield self._save(refuse(NAME_A_TOPIC, "topic", [], None))
             return
         use, found = find(self.index, question, chosen)
         searched = time.monotonic() - started
         if not found or max(hit.score for hit in found) < CLOSE_ENOUGH:
-            yield refuse(REFUSAL, "search", found, searched)
+            yield self._save(refuse(REFUSAL, "search", found, searched))
             return
 
         sources = [Source(number, reports[hit.report_id], hit) for number, hit in enumerate(use, start=1)]
@@ -187,11 +211,18 @@ class Assistant:
             unfinished = "The answer reached the longest length allowed, so the end is missing."
 
         refused = not unfinished and is_refusal(text)
-        yield Answer(question, chosen, REFUSAL if refused else _without_wrong_citations(text, kept), kept,
+        yield self._save(Answer(question, chosen, REFUSAL if refused else _without_wrong_citations(text, kept), kept,
                      [source for source in sources if source not in kept], found,
                      Checks([], [], []) if refused else check(text, kept, question), "qwen" if refused else None, unfinished,
                      {"search": searched, "first_word": first - started, "total": time.monotonic() - started},
-                     measure(asked, first, last, len(pieces), report))
+                     measure(asked, first, last, len(pieces), report)))
+
+    def _save(self, answer: Answer) -> Answer:
+        if self.traces:
+            with self._saving:
+                if {report.id for report in self.index.reports()}.issuperset(answer.report_ids):  # none has been removed
+                    self.traces.save(answer)
+        return answer
 
 
 def _reports(sources: list[Source]) -> int:

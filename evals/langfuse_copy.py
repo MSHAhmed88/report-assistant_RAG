@@ -9,7 +9,6 @@ Copy an earlier run with: python -m evals.langfuse_copy evals/results/FILE.json 
 import argparse
 import json
 import math
-import os
 import shlex
 import subprocess
 import sys
@@ -19,29 +18,15 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from uuid import uuid4
 
-from dotenv import dotenv_values
 from langfuse import Evaluation, Langfuse
 
 from evals.questions import Question, load_questions
 from evals.reports import FOLDER
+from rag.traces import connect
 
 DATASET = "report-assistant-v1"
-ENV = FOLDER.parent / ".env"
-KEYS = ("LANGFUSE_PUBLIC_KEY", "LANGFUSE_SECRET_KEY")
 RESULTS = ("found", "answered")
 LIMIT = 180  # seconds for a whole copy. It normally takes well under a minute
-
-
-def connect(env: Path = ENV) -> Langfuse | None:
-    """A Langfuse client, or None if there are no keys."""
-    settings = {**dotenv_values(env), **os.environ}
-    missing = [key for key in KEYS if not settings.get(key)]
-    if len(missing) == len(KEYS):
-        return None
-    if missing:
-        raise ValueError(f"{missing[0]} is missing from .env")
-    return Langfuse(public_key=settings[KEYS[0]], secret_key=settings[KEYS[1]],
-                    base_url=settings.get("LANGFUSE_BASE_URL") or None, timeout=20)
 
 
 def copy_in_time(results: Path, label: str | None = None, limit: float = LIMIT,
