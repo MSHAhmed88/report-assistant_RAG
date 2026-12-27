@@ -88,13 +88,13 @@ report-assistant_RAG/   its own GitHub repo
 │   ├── index.py        keeps the two in step, and combines their results
 │   ├── answer.py       prompt, reply and citation check
 │   ├── page.py         the Gradio page
-│   ├── server.py       the FastAPI app
-│   ├── documents/      your PDFs         (not on GitHub)
-│   ├── index/          both databases    (not on GitHub)
-│   └── traces/         question records  (not on GitHub)
+│   └── server.py       the FastAPI app
 ├── evals/              test questions for retrieval and answers
 └── shared/             Qwen client and speed measurements, copied from Local AI Studio
 ```
+
+Your PDFs, both databases and the question records go in `~/report-assistant-data`, outside the repo. Saving reports was found to freeze the app for
+several seconds at a time when the databases were on the Windows drive.
 
 The README will list where to download the same public reports, so that anyone can repeat the results.
 

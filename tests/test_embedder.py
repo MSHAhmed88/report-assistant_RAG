@@ -1,7 +1,8 @@
 import numpy as np
 import pytest
+from huggingface_hub.errors import LocalEntryNotFoundError
 
-from rag import embedder as embedder_module
+from rag import embedder as embedder_module, models
 from rag.embedder import Embedder
 from rag.ingest import ReportError
 from tests.fake_embedder import FakeEmbedder
@@ -76,3 +77,22 @@ def test_fake_embedder_groups_words_by_meaning():
     question = fake.embed_question("How much is owed?")
     debt, cyber = fake.embed_passages(["Borrowings fell.", "Hackers were blocked."])
     assert question @ debt > 0.9 and question @ cyber < 0.1
+
+
+def test_the_end_of_a_full_passage_still_counts(embedder):
+    start = "word " * 240
+    assert 240 <= embedder.count_tokens(start) <= 250
+    debt, sales = embedder.embed_passages([start + "debt", start + "sales"])
+    assert not np.allclose(debt, sales, atol=1e-4)
+
+
+def test_nothing_is_downloaded(monkeypatch):
+    asked = []
+
+    def record(*args, **options):
+        asked.append(options)
+        raise LocalEntryNotFoundError("not here")
+    monkeypatch.setattr(models, "hf_hub_download", record)
+    with pytest.raises(ReportError):
+        Embedder()
+    assert asked[0]["local_files_only"] is True

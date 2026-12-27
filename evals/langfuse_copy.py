@@ -10,6 +10,7 @@ import argparse
 import json
 import math
 import os
+import shlex
 import subprocess
 import sys
 import time
@@ -46,12 +47,13 @@ def connect(env: Path = ENV) -> Langfuse | None:
 def copy_in_time(results: Path, label: str | None = None, limit: float = LIMIT,
                  command: tuple[str, ...] = (sys.executable, "-m", "evals.langfuse_copy")) -> None:
     """Copy a run in a separate program, which can be stopped. The client can otherwise wait for many minutes."""
+    what = [str(results), *(["--label", label] if label else [])]
     try:
         sys.stdout.flush()  # or the scores would appear after the links when the output goes to a file
-        subprocess.run([*command, str(results), *(["--label", label] if label else [])], timeout=limit, cwd=FOLDER.parent)
+        subprocess.run([*command, *what], timeout=limit, cwd=FOLDER.parent)
     except subprocess.TimeoutExpired:
-        print("Saved here, but Langfuse took too long, so part of the copy may be missing. To try again:\n"
-              f"python -m evals.langfuse_copy {results}")
+        print("Saved here, but Langfuse took too long. Part of the last experiment may be there: delete that experiment, "
+              f"then try again with:\n{shlex.join([sys.executable, '-m', 'evals.langfuse_copy', *what])}")
 
 
 def copy_safely(results: Path, questions: list[Question], label: str | None = None,

@@ -246,6 +246,27 @@ def test_results_that_never_arrive_are_noticed_and_can_be_sent_again(results, lo
     assert len(client.experiments) == 2
 
 
+@pytest.mark.parametrize("change", ["wrong score", "sent twice", "wrong total"])
+def test_results_that_differ_from_the_saved_ones_are_noticed(results, change):
+    client = FakeLangfuse()
+    real = client.run_experiment
+
+    def spoil(**given):
+        done = real(**given)
+        experiment = client.experiments[-1]
+        if change == "wrong score":
+            experiment.results[0].evaluations[0].value += 1
+        elif change == "sent twice":
+            experiment.results.append(experiment.results[0])
+        else:
+            experiment.totals["single: found"] += 1
+        return done
+    client.run_experiment = spoil
+    with pytest.raises(RuntimeError, match="arrive"):
+        copy_run(client, results, QUESTIONS, wait=0.05, pause=0.01)
+    assert not results.with_suffix(".langfuse").exists()
+
+
 def test_results_may_take_a_while_to_arrive(results):
     assert set(copy_run(FakeLangfuse(late=3), results, QUESTIONS, wait=5, pause=0.01)) == {"keyword", "both"}
 
@@ -330,9 +351,11 @@ def test_a_setting_outside_the_file_wins(env, monkeypatch):
 
 def test_a_stuck_copy_is_stopped(results, capsys):
     start = time.perf_counter()
-    copy_in_time(results, limit=1, command=[sys.executable, "-c", "import time; time.sleep(30)"])
+    copy_in_time(results, "New search", limit=1, command=[sys.executable, "-c", "import time; time.sleep(30)"])
     assert time.perf_counter() - start < 10
-    assert "Saved here, but Langfuse took too long" in capsys.readouterr().out
+    printed = capsys.readouterr().out
+    assert "Saved here, but Langfuse took too long" in printed and "delete that experiment" in printed
+    assert f"{sys.executable} -m evals.langfuse_copy {results} --label 'New search'" in printed  # can be pasted as it is
 
 
 def test_the_copy_is_given_the_file_and_label(results, tmp_path):

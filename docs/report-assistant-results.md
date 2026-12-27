@@ -36,9 +36,12 @@ Only the reports a question is about are searched, as when a user ticks them on 
 1. **First version.** Keyword search (SQLite) and meaning search (ChromaDB with bge-small embeddings), alone and combined by
    reciprocal rank fusion. Combining them found no more pages than meaning search alone.
 2. **Company name left out.** When one company's reports are searched, every passage is about that company. Its name in the question only
-   pulled the search towards general descriptions of the company. Leaving it out helped meaning search, and then combining the two paid off.
+   pulled the search towards general descriptions of the company. Leaving it out helped meaning search.
+   Combining the two then found one more page than meaning search alone. That was enough to choose it under the rule set beforehand, but
+   could easily be luck (4 gained, 3 lost).
 3. **Re-ranker added.** A second small model (ms-marco-MiniLM-L6-v2) reads the question with each of the best 10 passages, and puts them in order.
-   It found 3 more single pages and 1 more comparison, and lost none. It takes about four times as long, but is well within the limit.
+   It found the right page for 3 more single questions and 1 more comparison, and lost none. By the stricter measure it gained the same 4 but lost 1 answer
+   that the version before it had found. It takes about four times as long, but is well within the limit.
 
 Both changes were tried on separate practice questions first. The rule for accepting the re-ranker was written down before its score on the 50 was seen.
 
@@ -52,10 +55,12 @@ Both changes were tried on separate practice questions first. The rule for accep
 | At what time of year does Microsoft bring in the most money, and why? | It returned pages about interest payments. The report says "seasonality". |
 | How long has the same accountancy firm checked Microsoft's books? | The answer is one line, "auditor since 1983", at the end of a long passage about tax. |
 
-The two missed comparisons are also about staff turnover and auditors. One more question found the right page but not the passage that holds the answer: which
-products were caught by the export rules of October 2023.
+The two missed comparisons are also about staff turnover and auditors.
 
-Reading 12 passages would probably fix the first two. That hasn't been done, because changing the search to suit these 50 questions would make the
+**One answer the re-ranker lost:** which products were caught by the export rules of October 2023. The search before it had the list of products in 2nd place.
+The re-ranker moved three passages about the same rules above it, so the right page was found but the list itself was left out.
+
+Reading 12 passages would probably fix the first two in the table. That hasn't been done, because changing the search to suit these 50 questions would make the
 score meaningless. On the practice questions, reading 20 did no better than 10 and took about twice as long.
 
 ## Searching every report at once
@@ -88,23 +93,24 @@ Measured on a desktop PC with an Intel i5-8400T, 8 GB of memory and no graphics 
 | Comparison of two reports, typical | 1.31 seconds |
 | Memory used by the search, with both small models | 489 MB, 587 MB at most |
 | Lowest free memory | 1,859 MB, or about 630 MB if the language model's own file is counted as used |
-| Adding all six reports | about 5 minutes |
+| Adding all six reports | 5 to 10 minutes |
 
 ## Limits of these results
 
-- **Small sample.** With 30 questions, a gain of two or three could be luck. Going from both searches to the re-ranker gained 4 of the 40 questions and lost
-  none, which would happen by chance about 1 time in 8 (sign test, p = 0.12). The whole change from keyword search, 10 gained and none lost, is much clearer.
+- **Small sample.** With 30 questions, a gain of two or three could be luck. Going from both searches to the re-ranker found the page for 4 more of the 40 questions
+  and lost none, which would happen by chance about 1 time in 8 (sign test, p = 0.12). By answers in the passages it was 4 gained and 1 lost, which could easily be
+  chance (p = 0.38). The whole change from keyword search, 10 pages gained and none lost, is much clearer (p = 0.002).
 - **Slightly optimistic.** The search method was chosen by its score on the same questions that are reported here. A new set might score lower.
 - **The test questions had some influence.** The idea of leaving out the company's name came from a review that looked at misses among the 50 as well as the practice
-  questions. Four practice questions are answered by the same passages as test questions, though they ask different things.
+  questions. Six of the 23 practice questions that have an answer share its passage with a test question, though they ask different things.
 - **Who wrote the questions.** An AI assistant (Claude) drafted them with the correct pages, and the project's author agreed them. A program checks that each
   quote really is on its page. One was corrected after the first scores: its quotes were made stricter, and its question and pages stayed the same.
 - **Two companies.** Both are large American technology companies that write in a similar way. Other reports may be harder.
-- **Timing.** Search was timed while the language model was idle.
+- **Timing.** Speed and memory beside the language model were measured once, on the 25 practice questions, while it was idle. The script isn't in the repo yet.
 
 ## Check it yourself
 
-The results behind each table are in [`evals/published/`](../evals/published), with the page and passage found for every question.
+The results behind each table are in [`evals/published/`](../evals/published), with the pages found for every question.
 The questions, correct pages and quotes are in [`evals/retrieval.toml`](../evals/retrieval.toml). The [README](../README.md) has the steps to run it again.
 
 | File | What it holds |

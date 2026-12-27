@@ -435,6 +435,17 @@ def test_reranker_reads_only_the_best_few_and_not_the_company_name(index, tmp_pa
     assert index.reranker.asked == [("What is debt?", RERANKED)] and RERANKED == 10
 
 
+def test_the_app_uses_the_reranker_unless_told_otherwise(index, acme):
+    index.search("cyber risks", [acme.id], 3)
+    assert len(index.reranker.asked) == 1
+
+
+@pytest.mark.parametrize("silent", ["search_keywords", "search_meaning"])
+def test_the_reranker_is_given_passages_from_both_searches(index, acme, monkeypatch, silent):
+    monkeypatch.setattr(index, silent, lambda *_: [])
+    assert index.search("cyber risks", [acme.id], 3, "reranked")
+
+
 def test_nothing_found_means_nothing_to_rerank(index, acme):
     assert index.search("", [acme.id], 3, "reranked") == [] and index.search("debt", [], 3, "reranked") == []
     assert index.reranker.asked == []
@@ -489,3 +500,7 @@ def test_both_searches_leave_out_the_name_when_one_company_is_chosen(index, tmp_
 def test_the_name_is_left_out_even_if_there_are_other_companies_reports(index, acme, other):
     assert index.topic("What is Acme's debt?", [acme.id]) == "What is debt?"
     assert index.topic("Is Acme's debt above Other's?", [acme.id, other.id]) == "Is Acme's debt above Other's?"
+
+
+def test_chromadb_sends_no_usage_reports(index):
+    assert index.vectors._client.get_settings().anonymized_telemetry is False

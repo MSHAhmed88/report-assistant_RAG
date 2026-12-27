@@ -58,10 +58,16 @@ You need Linux, or Ubuntu under Windows (WSL), with Python 3.12, and about 2 GB 
    ~/report-env/bin/hf download cross-encoder/ms-marco-MiniLM-L6-v2 onnx/model.onnx tokenizer.json --revision 233902d25c440f23af6f7d6e94d2946bac0bee0a
    ```
 
-3. Download the six reports in a browser, from the links in [`evals/reports.toml`](evals/reports.toml). Microsoft's site refuses download tools. Save each one as `evals/workspace/documents/<id>.pdf`,
-   for example `nvidia-2026.pdf`. Each file is checked, so you will be told if one is missing or different.
+3. Make a folder for the reports:
 
-4. Run the test. The first run also builds the index, which takes about 5 minutes on a slow PC:
+   ```bash
+   mkdir -p evals/workspace/documents
+   ```
+
+   Then download the six reports in a browser, from the links in [`evals/reports.toml`](evals/reports.toml). Microsoft's site refuses download tools.
+   Save each one there under its id, for example `nvidia-2026.pdf`. Each file is checked, so you will be told if any are missing or different.
+
+4. Run the test. The first run also builds the index, which took 5 to 10 minutes on the PC used here:
 
    ```bash
    bash scripts/run_retrieval_eval.sh

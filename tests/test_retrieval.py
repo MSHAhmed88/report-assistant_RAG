@@ -1,4 +1,5 @@
 import json
+import time
 
 import pytest
 
@@ -150,6 +151,23 @@ def test_only_runs_of_the_test_questions_are_copied(tmp_path, monkeypatch, optio
     assert calls == [(True, label) for label in copied]
 
 
+@pytest.mark.parametrize("setting", ["PASSAGES", "EACH_REPORT"])
+def test_the_number_of_passages_is_part_of_the_settings(monkeypatch, setting):
+    before = retrieval.describe(None)
+    monkeypatch.setattr(retrieval, setting, 9)
+    assert retrieval.describe(None) != before
+    assert before["sqlite"] and before["python"]
+
+
+def test_the_time_of_each_search_is_saved(tmp_path):
+    class Slow(FakeIndex):
+        def search(self, *args):
+            time.sleep(0.02)
+            return super().search(*args)
+    answer = json.loads(run(Slow(), [SINGLE], IDS, ["keyword"], tmp_path).read_text())["answers"][0]
+    assert 0.02 <= answer["seconds"] < 1
+
+
 def test_two_runs_in_the_same_second_are_both_kept(tmp_path):
     files = {run(FakeIndex(), [SINGLE], IDS, ["keyword"], tmp_path) for _ in range(3)}
     assert len(files) == 3 and all(file.exists() for file in files)
@@ -164,6 +182,35 @@ def report_in(folder, name, text, company="Acme"):
 def reports(tmp_path):
     return [report_in(tmp_path, "acme-2025", "Net debt fell sharply after the sale of two factories. "),
             report_in(tmp_path, "acme-2024", "Net debt rose sharply after the purchase of two factories. ")]
+
+
+@pytest.mark.parametrize("options, methods, every", [
+    ([], ["keyword", "meaning", "both", "reranked"], False), (["--method", "both", "--all-reports"], ["both"], True)])
+def test_options_reach_the_run(tmp_path, monkeypatch, options, methods, every):
+    index = FakeIndex()
+    index.folder = tmp_path
+    monkeypatch.setattr(retrieval, "build", lambda: (index, IDS))
+    monkeypatch.setattr(retrieval, "load_questions", lambda split: [SINGLE])
+    monkeypatch.setattr(retrieval, "RESULTS", tmp_path)
+    monkeypatch.setattr("sys.argv", ["retrieval", "--split", "practice", *options])
+    retrieval.main()
+    saved = json.loads(next(tmp_path.glob("retrieval-*.json")).read_text())
+    assert [a["method"] for a in saved["answers"]] == methods and saved["settings"]["all_reports"] is every
+
+
+def test_a_missing_report_is_explained_without_a_traceback(monkeypatch):
+    def missing():
+        raise ReportError("Download this")
+    monkeypatch.setattr(retrieval, "build", missing)
+    monkeypatch.setattr("sys.argv", ["retrieval"])
+    with pytest.raises(SystemExit, match="Download this"):
+        retrieval.main()
+
+
+def test_every_missing_download_is_named_at_once(tmp_path, reports):
+    gone = [PublicReport(f"acme-{year}", "Acme", year, f"https://example.com/{year}", "0", tmp_path) for year in (2021, 2022)]
+    with pytest.raises(ReportError, match="(?s)2021.*2022"):
+        build(tmp_path / "work", [*reports, *gone], FakeEmbedder())
 
 
 def test_index_is_built_once(tmp_path, reports):

@@ -7,6 +7,7 @@ import argparse
 import ast
 import hashlib
 import json
+import platform
 import time
 from datetime import datetime
 from pathlib import Path
@@ -16,8 +17,9 @@ from evals.build_index import build, settings
 from evals.langfuse_copy import copy_in_time
 from evals.questions import SPLITS, Expected, Question, contains, load_questions
 from evals.reports import FOLDER, fingerprint
-from rag import reranker
+from rag import keywords, reranker
 from rag.index import METHODS, Hit, ReportIndex
+from rag.ingest import ReportError
 
 RESULTS = FOLDER / "results"
 RAG = FOLDER.parent / "rag"
@@ -93,6 +95,8 @@ def describe(index_name: str | None) -> dict:
     """What produced a set of results, so that two versions of the search can't be confused."""
     code = "".join(_meaning(file) for file in sorted(RAG.glob("*.py")))
     return {**settings(), "reranker": reranker.MODEL, "reranker_revision": reranker.REVISION,
+            "passages": PASSAGES, "each_report": EACH_REPORT,
+            "sqlite": keywords.sqlite3.sqlite_version, "python": platform.python_version(),
             "index": index_name, "code": hashlib.sha256(code.encode()).hexdigest()[:12],
             "questions": fingerprint(FOLDER / "retrieval.toml")[:12]}
 
@@ -136,7 +140,10 @@ def main() -> None:
     parser.add_argument("--all-reports", action="store_true", help="search every report, not only the ticked ones")
     parser.add_argument("--label", help="a name for this version of the search, shown in Langfuse")
     args = parser.parse_args()
-    index, ids = build()
+    try:
+        index, ids = build()
+    except ReportError as e:  # a report or a model hasn't been downloaded yet, and the message says how
+        raise SystemExit(str(e)) from e
     questions = load_questions(split=args.split)
     file = run(index, questions, ids, [args.method] if args.method else list(METHODS), RESULTS,
                args.all_reports, args.split, index.folder.name)

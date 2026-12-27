@@ -13,7 +13,7 @@ from evals.reports import WORKSPACE, PublicReport, check_download, fingerprint, 
 from rag import embedder as embedder_module, ingest, keywords, models
 from rag.embedder import MODEL, REVISION, Embedder
 from rag.index import ReportIndex
-from rag.ingest import LIMIT, OVERLAP
+from rag.ingest import LIMIT, OVERLAP, ReportError
 from rag.reranker import Reranker
 from rag.vectors import VectorStore
 
@@ -47,8 +47,14 @@ def build(folder: Path = WORKSPACE, reports: list[PublicReport] | None = None,
     for finished in folder.glob(f"{name}-*/ids.json"):  # written last, so a half-built index is never used
         return ReportIndex(finished.parent, embedder, reranker), json.loads(finished.read_text(encoding="utf-8"))
 
+    problems = []
     for report in reports:
-        check_download(report)
+        try:
+            check_download(report)
+        except ReportError as e:
+            problems.append(str(e))
+    if problems:  # all of them together, so that they can be put right in one go
+        raise ReportError("\n".join(problems))
     for old in folder.glob("index-*"):
         shutil.rmtree(old)
     # A new name each time, because ChromaDB can't reopen a folder that was deleted while the program was running
