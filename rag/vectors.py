@@ -1,4 +1,5 @@
 """ChromaDB: one embedding for each passage, under the same id as in SQLite, and meaning search."""
+from collections import Counter
 from pathlib import Path
 
 import chromadb
@@ -22,8 +23,12 @@ class VectorStore:
     def remove(self, report_id: int) -> None:
         self._collection.delete(where={"report_id": report_id})
 
+    def counts(self) -> dict[int, int]:
+        """How many embeddings each report has."""
+        return dict(Counter(row["report_id"] for row in self._collection.get(include=["metadatas"])["metadatas"]))
+
     def report_ids(self) -> set[int]:
-        return {metadata["report_id"] for metadata in self._collection.get(include=["metadatas"])["metadatas"]}
+        return set(self.counts())
 
     def closest(self, embedding: np.ndarray, report_ids: list[int], limit: int) -> list[tuple[int, float]]:
         """Passage ids and their similarity to the embedding, best first. 1 means the same meaning."""

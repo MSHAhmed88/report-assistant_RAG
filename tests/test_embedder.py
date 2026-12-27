@@ -22,6 +22,12 @@ def test_meaning_beats_shared_words(embedder):
     assert question @ debt > question @ other
 
 
+def test_embedding_comes_from_the_first_token(embedder):
+    # Saved from a correct run. Averaging all the tokens, a common mistake with this model, starts -0.0274, -0.0121.
+    row = embedder.embed_passages(["Net debt fell sharply."])[0]
+    assert np.allclose(row[:6], [-0.0199, -0.0084, -0.0431, 0.0126, 0.0761, 0.0073], atol=2e-3)
+
+
 def test_embeddings_have_length_one(embedder):
     rows = embedder.embed_passages(["short", "a much longer passage " * 40])
     assert rows.shape == (2, 384) and rows.dtype == np.float32

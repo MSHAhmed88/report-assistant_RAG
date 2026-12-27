@@ -25,6 +25,10 @@ def page_text(report, page):
     ({"expected": (Expected("acme-2025", (2,), "not on that page"),)}, "quote not found"),
     ({"expected": (Expected("acme-2025", (), "net debt fell"),)}, "no expected page"),
     ({"expected": (Expected("other-2025", (1,), "net debt fell"),)}, "not one of its reports"),
+    ({"expected": (Expected("acme-2025", (2,), " "),)}, "no quote"),
+    ({"question": " "}, "no question"),
+    ({"reports": ()}, "no reports"),
+    ({"reports": (), "kind": "unanswerable", "expected": ()}, "no reports"),
 ])
 def test_each_mistake_is_named(change, message):
     problems = find_problems([replace(GOOD, **change)], page_text)
@@ -45,6 +49,15 @@ def test_comparison_needs_a_page_from_both_reports():
 def test_long_quotes_are_refused():
     problems = find_problems([replace(GOOD, expected=(Expected("acme-2025", (2,), "word " * 15),))], lambda r, p: "word " * 20)
     assert len(problems) == 1 and "15 words" in problems[0]
+
+
+@pytest.mark.parametrize("quote, found", [
+    ("3,700 employees", False), ("700 employees", False), ("13", False), ("mploye", False),
+    ("13,700 employees", True), ("employees", True), ("2.7%", True), ("7%", False),
+])
+def test_quotes_match_whole_words_and_numbers(quote, found):
+    question = replace(GOOD, expected=(Expected("acme-2025", (2,), quote),))
+    assert (find_problems([question], lambda r, p: "We have 13,700 employees; 2.7% left.") == []) == found
 
 
 def test_same_id_twice_is_named():

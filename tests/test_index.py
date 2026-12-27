@@ -1,11 +1,14 @@
 import sqlite3
+import threading
+import time
 from contextlib import closing
 
 import numpy as np
 import pytest
 
+from rag import keywords
 from rag.index import ReportIndex
-from rag.ingest import ReportError
+from rag.ingest import ReportError, read_pages
 from tests.fake_embedder import FakeEmbedder
 from tests.pdfs import make_pdf
 
@@ -52,6 +55,25 @@ def saved_pdfs(index):
     return sorted(file.name for file in (index.folder / "documents").iterdir())
 
 
+def in_thread(job):
+    """Start a job. Calling the result waits for the job and returns the error it raised, if any."""
+    errors = []
+
+    def run():
+        try:
+            job()
+        except Exception as e:
+            errors.append(e)
+
+    thread = threading.Thread(target=run)
+    thread.start()
+
+    def finish():
+        thread.join(20)
+        return errors[0] if errors else None
+    return finish
+
+
 # ---------- adding ----------
 
 def test_added_report_is_listed_and_its_pdf_is_kept(index, pdf, acme):
@@ -96,6 +118,65 @@ def test_failed_save_is_undone_in_both(index, pdf):
         index.add(pdf, "Acme", 2025)
     assert index.reports() == [] and index.vectors.report_ids() == set()
     assert row_counts(index) == [0, 0, 0] and saved_pdfs(index) == []
+
+
+def test_leftover_embeddings_are_never_given_to_the_next_report(index, pdf, tmp_path, monkeypatch):
+    # An add fails and so does clearing up after it. SQLite then gives the next report the same ids.
+    with monkeypatch.context() as broken:
+        broken.setattr(index.passages, "commit", fails)
+        broken.setattr(index.vectors, "remove", fails)
+        with pytest.raises(RuntimeError):
+            index.add(pdf, "Acme", 2025)
+    other = index.add(make_pdf(tmp_path / "other.pdf", OTHER), "Other", 2024)
+    assert index.vectors.counts() == {other.id: other.passages}
+    best = index.vectors.closest(index.embedder.embed_question("sales"), [other.id], 1)[0]
+    assert best[1] == pytest.approx(1, abs=1e-5)  # Other mentions sales; Acme doesn't
+
+
+def test_clearing_up_a_failed_add_cannot_touch_another_report(index, pdf, tmp_path, monkeypatch):
+    clearing, clear = threading.Event(), index._remove_files
+
+    def slowly(report_id):
+        clearing.set()
+        time.sleep(0.5)  # time for the other add to save, if nothing makes it wait
+        clear(report_id)
+
+    def fails_once(connection):
+        monkeypatch.undo()
+        index._remove_files = slowly
+        raise RuntimeError("stopped on purpose")
+
+    monkeypatch.setattr(index.passages, "commit", fails_once)
+    failing = in_thread(lambda: index.add(pdf, "Acme", 2025))
+    clearing.wait(10)
+    other = index.add(make_pdf(tmp_path / "other.pdf", OTHER), "Other", 2024)
+    assert isinstance(failing(), RuntimeError)
+    assert index.vectors.counts() == {other.id: other.passages} and index.pdf_path(other.id).exists()
+
+
+def test_changes_wait_for_each_other(index, acme, other, tmp_path, monkeypatch):
+    monkeypatch.setattr(keywords, "LOCK_WAIT", 0.1)  # so that SQLite gives up quickly if it is asked to wait
+    saving, save = threading.Event(), index.vectors.add
+
+    def slowly(*args):
+        saving.set()
+        time.sleep(0.5)
+        save(*args)
+
+    index.vectors.add = slowly
+    new = make_pdf(tmp_path / "new.pdf", ["Revenue rose in all three divisions." + FILLER])
+    adding = in_thread(lambda: index.add(new, "New", 2025))
+    saving.wait(10)
+    assert index.search_keywords("cyber", [acme.id], 1)  # searching doesn't have to wait
+    index.remove(acme.id)
+    assert adding() is None
+    assert {r.company for r in index.reports()} == {"Other", "New"}
+    assert index.vectors.report_ids() == {r.id for r in index.reports()}
+
+
+def test_a_path_given_as_text_works(index, pdf, monkeypatch):
+    monkeypatch.setattr("rag.index.read_pages", lambda file: read_pages(file) if file.name else None)
+    assert index.add(str(pdf), "Acme", 2025).pages == 3
 
 
 def test_more_passages_than_chromadb_takes_at_once(index, acme):
@@ -161,6 +242,15 @@ def test_report_that_lost_its_embeddings_is_named_and_can_be_removed(index, acme
     assert again.search_keywords("cyber", [acme.id, other.id], 3)
 
 
+def test_report_that_lost_some_embeddings_or_its_pdf_is_named(index, acme, other):
+    index.vectors._collection.delete(ids=[str(index.search_keywords("cyber", [acme.id], 1)[0].passage_id)])
+    index.pdf_path(other.id).unlink()
+    again = ReportIndex(index.folder, FakeEmbedder())
+    for report, name in ((acme, "Acme 2025"), (other, "Other 2024")):
+        with pytest.raises(ReportError, match=name):
+            again.search_keywords("cyber", [report.id], 3)
+
+
 # ---------- keyword search ----------
 
 def test_keyword_search_finds_the_page(index, acme):
@@ -194,6 +284,12 @@ def test_no_useful_words_finds_nothing(index, acme, question):
     assert index.search_keywords(question, [acme.id], 3) == []
 
 
+def test_repeating_a_word_changes_nothing(index, acme):
+    # Without this, a long pasted question that repeats a word could take many seconds.
+    once = index.search_keywords("cyber risk", [acme.id], 3)
+    assert index.search_keywords("cyber risk " * 50, [acme.id], 3) == once
+
+
 # ---------- closest embeddings ----------
 
 def test_closest_embeddings_come_from_the_chosen_reports(index, acme, other):
@@ -202,3 +298,11 @@ def test_closest_embeddings_come_from_the_chosen_reports(index, acme, other):
     assert passage_id == index.search_keywords("cyber", [acme.id], 1)[0].passage_id
     assert similarity == pytest.approx(1, abs=1e-5)
     assert index.vectors.closest(question, [], 2) == []
+
+
+def test_similarity_is_the_cosine(index):
+    rows = np.zeros((2, 384), dtype="float32")
+    rows[0, 0] = 1
+    rows[1, :2] = 0.6, 0.8  # 0.6 of the way towards the question
+    index.vectors.add(7, [70, 71], rows)
+    assert index.vectors.closest(rows[0], [7], 2) == [(70, pytest.approx(1, abs=1e-5)), (71, pytest.approx(0.6, abs=1e-5))]

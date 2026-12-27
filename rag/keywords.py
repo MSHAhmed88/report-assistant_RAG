@@ -9,6 +9,7 @@ from pathlib import Path
 from rag.ingest import Passage, ReportError
 
 # AUTOINCREMENT means a removed report's ids are never given to another one, so nothing left over can match it.
+# The ids of a report that failed to save are given out again, so ReportIndex.add clears them before using them.
 # "porter" treats words such as "risk" and "risks" as the same.
 TABLES = """
 CREATE TABLE IF NOT EXISTS reports (
@@ -27,6 +28,9 @@ a about an and any are as at be been by can could did do does for from had has h
 me much of on or s say says t tell than that the their them there these they this those to was we were what when
 where which who whose why will with would you your
 """.split())
+
+
+LOCK_WAIT = 5  # seconds to wait while another connection is saving
 
 
 @dataclass(frozen=True)
@@ -108,7 +112,8 @@ class PassageStore:
 
     def search(self, question: str, report_ids: list[int], limit: int) -> list[Hit]:
         """The passages that best match any useful word in the question."""
-        words = [word for word in re.findall(r"[^\W_]+", question.lower()) if word not in COMMON_WORDS]
+        words = dict.fromkeys(re.findall(r"[^\W_]+", question.lower()))  # each word once, because repeats are very slow
+        words = [word for word in words if word not in COMMON_WORDS]
         if not words or not report_ids:
             return []
         # Quoted, so that words such as AND and NEAR aren't read as commands. bm25 is lower for better matches.
@@ -121,7 +126,7 @@ class PassageStore:
 
     def _connect(self) -> sqlite3.Connection:
         # isolation_level=None: transactions start and end only where this file says so
-        return sqlite3.connect(self.db, isolation_level=None)
+        return sqlite3.connect(self.db, timeout=LOCK_WAIT, isolation_level=None)
 
     def _read(self, sql: str, values: tuple = ()) -> list[tuple]:
         connection = self._connect()

@@ -2,6 +2,7 @@
 
 Check them with: python -m evals.questions
 """
+import re
 import tomllib
 from collections import Counter
 from collections.abc import Callable
@@ -54,6 +55,10 @@ def _problems(q: Question, text: Callable[[str, int], str]) -> list[str]:
         return [f"unknown kind {q.kind!r}"]
     if q.split not in SPLITS:
         return [f"unknown split {q.split!r}"]
+    if not q.question.strip():
+        return ["no question"]
+    if not q.reports:
+        return ["no reports"]
     if q.kind == "unanswerable":
         return ["an unanswerable question should have no expected page"] if q.expected else []
     if q.kind == "comparison" and len(set(q.reports)) != 2:
@@ -67,12 +72,20 @@ def _problems(q: Question, text: Callable[[str, int], str]) -> list[str]:
     if q.kind == "comparison" and {e.report for e in q.expected} != set(q.reports):
         return ["a comparison needs a page from both reports"]
     for e in q.expected:
+        if not e.quote.strip():
+            problems.append("no quote")
+            continue
         if len(e.quote.split()) >= 15:
             problems.append("the quote must be under 15 words")
             continue
         problems += [f"quote not found in {e.report}, page {page}: {e.quote}"
-                     for page in e.pages if _plain(e.quote) not in _plain(text(e.report, page))]
+                     for page in e.pages if not _contains(text(e.report, page), e.quote)]
     return problems
+
+
+def _contains(text: str, quote: str) -> bool:
+    """Whether the quote is there as whole words and numbers: "700" is not in "13,700"."""
+    return bool(re.search(rf"(?<!\w)(?<!\d[.,]){re.escape(_plain(quote))}(?!\w)(?![.,]\d)", _plain(text)))
 
 
 def _plain(text: str) -> str:
