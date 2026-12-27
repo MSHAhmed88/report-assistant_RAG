@@ -126,17 +126,31 @@ def test_a_question_that_cannot_fit_is_refused():
     ("**The reports don't say.**", True), ("The reports don't say. [1]", True),
     ("The reports do not say how much electricity was used.", True),
     ("The reports don't say why, but sales fell 3% [1].", False), ("The reports don't say why, but sales fell.", False),
-    ("The reports say that sales fell [1].", False), ("Sales fell [1]. The reports don't say why.", False), ("", False)])
+    ("The reports say that sales fell [1].", False), ("Sales fell [1]. The reports don't say why.", False), ("", False),
+    # refusals in other words
+    ("The report does not mention the length of the warranty.", True), ("The reports do not specify this.", True),
+    ("The provided passages do not contain this information.", True), ("The Acme 2025 report does not say.", True),
+    ("\"The reports don't say.\"", True), ("- The reports don't say.", True),
+    ("The reports don't say. The passages only describe warranty costs [1].", True),
+    ("The reports do not say how many were sold in 2025.", True),
+    # answers that begin like a refusal
+    ("The report does not say the exact length, only that warranties run for 1 to 3 years [1].", False),
+    ("The reports don't say whether it changed, while the 2025 report gives 42,000 employees [1].", False),
+    ("The reports do not say, yet sales rose [1].", False), ("The reports don't say why\nHowever, sales rose [1].", False),
+    ("The reports don't say. Sales rose 12% [1].", False), ("The report does not say why, only that sales rose [1].", False)])
 def test_refusals_are_recognised(text, refusal):
     assert is_refusal(text) is refusal
 
 
 @pytest.mark.parametrize("text, cited, not_given", [
     ("Debt fell [1].", [1], []), ("It fell [2], [1].", [1, 2], []), ("It fell [1, 2].", [1, 2], []), ("It fell [1][1].", [1], []),
-    ("It fell [7].", [], [7]), ("It fell [1, 7].", [1], [7]), ("It fell.", [], []), ("It fell [sic].", [], [])])
+    ("It fell [7].", [], [7]), ("It fell [1, 7].", [1], [7]), ("It fell.", [], []), ("It fell [sic].", [], []),
+    ("It fell [1-3].", [1, 2, 3], []), ("It fell [2–4].", [2, 3], [4]), ("It fell [1 and 7].", [1], [7]),
+    ("It fell [1, 2, and 7].", [1, 2], [7]), ("It fell [1; 7].", [1], [7]), ("It fell [Passage 7].", [], [7]),
+    ("It fell 【7】.", [], [7]), ("It fell [1, page 7].", [1], []), ("It fell [1", [1], []), ("In [2025] it fell.", [], [])])
 def test_citations_are_checked(text, cited, not_given):
-    checks = check(text, [source(1), source(2), source(3)], "Why?")
-    assert (checks.cited, checks.not_given) == (cited, not_given)
+    checks = check(text, [source(1), source(2), source(3)])
+    assert (checks.cited, checks.not_given, checks.figures_not_found) == (cited, not_given, [])
 
 
 MONEY = source(1, "Sales were $1,400 million, up 12.0% from 1,250. In Q4 they fell.")
@@ -146,16 +160,23 @@ MONEY = source(1, "Sales were $1,400 million, up 12.0% from 1,250. In Q4 they fe
     ("Sales were $1,400 million [1].", []), ("Sales were 1400 [1].", []), ("They grew 12% [1].", []),
     ("They grew 13% [1].", ["13%"]), ("They grew 150 [1].", ["150"]),
     ("In 2025 sales grew [1].", []),              # the report's year
-    ("Under the 90-day rule, sales grew [1].", []),  # in the question
-    ("In Q3 the 10-K says so [1].", []),          # names, not figures
+    ("In Q3 the 10-K and 10-Q say so in Item 1A [1].", []),  # names, not figures
+    ("1. Sales were 1,400 [1].\n2. They grew 12% [1].", []),  # a numbered list
     ("Sales were 1,400, then 1,500.", ["1,500"])])
 def test_figures_that_are_not_in_the_passages_are_reported(text, missing):
-    assert check(text, [MONEY], "What does the 90-day rule mean?").figures_not_found == missing
+    assert check(text, [MONEY]).figures_not_found == missing
+
+
+def test_a_figure_that_only_the_question_mentions_is_reported(index, acme):
+    """Agreeing with a mistaken question is a likely fault in a small model."""
+    given, _ = ask(index, "Did the cyber risk fall 40%?", [acme], words=("Yes, it fell 40% [1].",))
+    assert given[-1].checks.figures_not_found == ["40%"]
 
 
 @pytest.mark.parametrize("question, broad", [
     ("What changed in the risks?", True), ("What is different this year?", True), ("How do Acme and Other compare?", True),
-    ("What has changed at Acme since 2023?", True),
+    ("What has changed at Acme since 2023?", True), ("How have the risk factors changed?", True),
+    ("What are the major changes?", True),
     ("How did the cyber risk change?", False), ("Did staff numbers change?", False)])
 def test_a_comparison_needs_a_topic(question, broad):
     assert names_no_topic(question, ["Acme", "Other"]) is broad
@@ -186,11 +207,37 @@ def test_sources_come_first_then_the_text_then_the_answer(index, acme):
 def test_a_refusal_is_shown_in_the_agreed_words(index, acme):
     given, _ = ask(index, "Is the cyber risk high?", [acme], words=("The reports", " do not say."))
     assert given[-1].text == REFUSAL and given[-1].refused_by == "qwen"
+    assert given[-1].reply == "The reports do not say."  # what Qwen really wrote, to find mistakes made here
+
+
+def test_a_refusal_that_says_more_keeps_its_words(index, acme):
+    reply = "The report does not mention the length of the warranty."
+    given, _ = ask(index, "Is the cyber risk high?", [acme], words=(reply,))
+    assert given[-1].text == reply and given[-1].refused_by == "qwen"
 
 
 def test_a_citation_to_a_passage_that_was_not_given_is_taken_out_of_the_text(index, acme):
     given, _ = ask(index, "Is the cyber risk high?", [acme], words=("High [1, 7]", " and rising [8]."))
     assert given[-1].text == "High [1] and rising." and given[-1].checks.not_given == [7, 8]
+    assert given[-1].reply == "High [1, 7] and rising [8]."
+
+
+@pytest.mark.parametrize("reply, shown", [
+    ("It is high ([7]).", "It is high."), ("High [1-9].", "High [1, 2, 3]."), ("In [2025] it rose [1].", "In [2025] it rose [1]."),
+    ("[7]", "[7]")])  # nothing would be left
+def test_taking_out_a_wrong_citation_leaves_the_rest_alone(index, acme, reply, shown):
+    assert ask(index, "Is the cyber risk high?", [acme], words=(reply,))[0][-1].text == shown
+
+
+def test_a_passage_without_room_counts_as_not_given(index, acme, monkeypatch):
+    sizes = iter([1700, 1500])
+    monkeypatch.setattr(LLMClient, "count_tokens", lambda self, messages: next(sizes))
+    given, [sent] = ask(index, "Is the cyber risk high?", [acme], words=("High [1] [2] [3].",))
+    answer = given[-1]
+    [dropped] = answer.dropped
+    assert len(answer.sources) == 2 and dropped not in answer.sources and len(given[0]) == 3
+    assert answer.checks.not_given == [dropped.number] and f"[{dropped.number}]" not in answer.text
+    assert f"[{dropped.number}] Acme" not in sent["messages"][1]["content"]
 
 
 def test_nothing_close_enough_is_refused_without_asking_qwen(index, acme, monkeypatch):
@@ -198,6 +245,13 @@ def test_nothing_close_enough_is_refused_without_asking_qwen(index, acme, monkey
     given, sent = ask(index, "Is the cyber risk high?", [acme])
     assert given[-1].text == REFUSAL and given[-1].refused_by == "search" and sent == []
     assert len(given[-1].found) == 5 and given[-1].checks.cited == []
+
+
+def test_one_close_passage_is_enough(index, tmp_path, monkeypatch):
+    monkeypatch.setattr(answer_module, "CLOSE_ENOUGH", 1)
+    mixed = index.add(make_pdf(tmp_path / "mixed.pdf", [PAGES[0], "Sales grew." + FILLER]), "Mixed", 2025)  # rated 5 and below 0
+    given, sent = ask(index, "Is the cyber risk high?", [mixed])
+    assert min(hit.score for hit in given[-1].found) < 1 and given[-1].refused_by is None and len(sent) == 1
 
 
 def test_a_broad_comparison_is_asked_to_name_a_topic(index, acme, other):
@@ -234,6 +288,16 @@ def test_a_reply_that_hits_the_limit_is_marked_unfinished(index, acme):
 def test_an_unfinished_reply_is_never_a_refusal(index, acme):
     given, _ = ask(index, "Is the cyber risk high?", [acme], mode="drop", words=("The reports do not say",))
     assert given[-1].refused_by is None and given[-1].unfinished
+
+
+def test_a_refusal_that_hits_the_limit_is_not_a_refusal(index, acme):
+    given, _ = ask(index, "Is the cyber risk high?", [acme], finish="length", words=("The reports do not say",))
+    assert given[-1].refused_by is None
+
+
+def test_a_reply_that_breaks_off_before_any_word_gives_the_real_problem(index, acme):
+    with pytest.raises(LLMError, match="ended early"):
+        ask(index, "Is the cyber risk high?", [acme], mode="drop", words=(" ",))
 
 
 def test_an_empty_reply_is_an_error(index, acme):

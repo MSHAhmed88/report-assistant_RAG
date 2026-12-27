@@ -41,15 +41,25 @@ not claim that anything was added or dropped."""
 # Words that say a comparison is wanted, but not what to compare
 BROAD_WORDS = set("""
 annual between biggest business change changed changes changing company companies compare compared comparison differ
-difference differences different fiscal important key last latest main new newer now old older over previous recent report
-reports risk risks same since thing things two update updated year years
+difference differences different factor factors fiscal important key last latest main major new newer now old older over previous recent report
+reports risk risks same significant since thing things two update updated year years
 """.split())
 
-CITATION = re.compile(r"\[\s*\d+(?:\s*,\s*\d+)*\s*\]")
-# Not Q3, H100 or 10-K, which are names. (?>...) stops the search from settling for part of a number
-FIGURE = re.compile(r"(?<![A-Za-z0-9.,])(?>\d[\d,]*(?:\.\d+)?)(?!-K\b)%?")
-NOT_SAID = re.compile(r"the reports? (?:do not|don't|does not|doesn't) say\b(?!.*\b(?:but|however|although|though)\b)[^.;]*\.?",
-                      re.IGNORECASE)
+# [1], and the other ways a small model may write it: [1, 2], [1-3], [Passage 1], [1, page 7], or [1 if it was cut off
+CITATION = re.compile(r"[\[【](?=[^\]】\d]*\d{1,2}(?!\d))(?:passages?|sources?|and|to|\d{1,2}(?!\d)|[\s,;&–-])+"
+                      r"(?:pages?\s*\d+\s*)?(?:[\]】]|$)", re.IGNORECASE)
+# Not Q3, H100, 10-K, 5G or Item 1A, which are names. (?>...) stops the search from settling for part of a number
+FIGURE = re.compile(r"(?<![A-Za-z0-9.,])(?>\d[\d,]*(?:\.\d+)?)(?!-[KQ]\b|[AG]\b)%?")
+LIST_NUMBER = re.compile(r"^\s*\d{1,2}[.)]\s", re.MULTILINE)
+
+NOT_SAID = re.compile(
+    r"(?:the|these|this|neither) (?:[\w'&-]+ ){0,5}?(?:reports?|passages?|documents?|text) (?:do not|don't|does not|doesn't|did not|didn't) "
+    r"(?:say|state|mention|specify|provide|contain|include|give|disclose|indicate|show|describe|explain|reveal|answer)\b(?P<rest>[^.\n]*)",
+    re.IGNORECASE)
+PLAIN = re.compile(r"the reports? (?:do not|don't|does not|doesn't) say\.?", re.IGNORECASE)
+# Signs that a reply goes on to say something after all
+BUT = re.compile(r"\b(?:but|however|although|though|while|whereas|yet|except|instead)\b", re.IGNORECASE)
+YEAR_OR_FORM = re.compile(r"\b(?:(?:19|20)\d\d|10-[KQ])\b")
 
 
 @dataclass(frozen=True)
@@ -68,14 +78,16 @@ class Source:
 class Checks:
     cited: list[int]
     not_given: list[int]  # citations to passages that Qwen never had
-    figures_not_found: list[str]  # not in any passage. They may still be right, such as "1.4 billion" for "1,400 million"
+    # In no passage. A hint, not a score: "1.4 billion" is right for "1,400 million", and a wrong unit isn't noticed
+    figures_not_found: list[str]
 
 
 @dataclass(frozen=True)
 class Answer:
     question: str
     report_ids: list[int]
-    text: str
+    text: str  # what is shown
+    reply: str  # exactly what Qwen wrote, so that a mistake made by the checks can be found
     sources: list[Source]  # what Qwen was given
     dropped: list[Source]  # chosen, but there was no room for them
     found: list[Hit]
@@ -116,20 +128,25 @@ def fit(question: str, sources: list[Source],
         sources = [source for source in sources if source is not lowest]
 
 
-def check(text: str, sources: list[Source], question: str) -> Checks:
-    numbers = sorted({int(n) for citation in CITATION.findall(text) for n in re.findall(r"\d+", citation)})
+def check(text: str, sources: list[Source]) -> Checks:
+    numbers = sorted({n for citation in CITATION.findall(text) for n in _cited(citation)})
     given = {source.number for source in sources}
-    known = " ".join([question, *(f"{source.report.year} {source.hit.text}" for source in sources)])
+    known = " ".join(f"{source.report.year} {source.hit.text}" for source in sources)
     values = {_value(figure) for figure in re.findall(r"\d[\d,]*(?:\.\d+)?", known)}
-    figures = [figure.rstrip(",") for figure in FIGURE.findall(CITATION.sub(" ", text))]
+    figures = [figure.rstrip(",") for figure in FIGURE.findall(LIST_NUMBER.sub(" ", CITATION.sub(" ", text)))]
     return Checks([n for n in numbers if n in given], [n for n in numbers if n not in given],
                   [figure for figure in dict.fromkeys(figures) if _value(figure) not in values])
 
 
 def is_refusal(text: str) -> bool:
-    """Whether the whole reply says that the reports don't say, and nothing else."""
-    plain = CITATION.sub("", text).replace("’", "'").replace("*", "").strip()
-    return NOT_SAID.fullmatch(plain) is not None
+    """Whether a reply only says that the reports don't say.
+
+    A reply that gives a figure, or goes on with "but" or "however", is an answer, and must not be hidden.
+    """
+    plain = _plain(text)
+    start = NOT_SAID.match(plain)
+    return bool(start and not re.search(r"\bonly\b", start["rest"], re.IGNORECASE) and not BUT.search(plain)
+                and not re.search(r"\d", YEAR_OR_FORM.sub("", plain)))
 
 
 def names_no_topic(question: str, companies: list[str]) -> bool:
@@ -147,12 +164,13 @@ class Assistant:
 
     def remove(self, report_id: int) -> str | None:
         """Remove a report and every record that quotes it. Returns a message if the copies in Langfuse must wait."""
-        self.index.remove(report_id)
-        if self.traces is None:
-            return None
-        with self._saving:
-            self.traces.remove_report(report_id)
-        return self.traces.finish_deleting()
+        try:
+            self.index.remove(report_id)
+        finally:  # the report may be gone even if clearing up after it failed
+            if self.traces:
+                with self._saving:
+                    self.traces.remove_report(report_id)
+        return self.traces.finish_deleting() if self.traces else None
 
     def tidy_up(self) -> str | None:
         """Finish what a crash or a lost connection left undone. Call this when the app starts."""
@@ -177,7 +195,7 @@ class Assistant:
 
         def refuse(text: str, refused_by: str, found: list[Hit], searched: float | None) -> Answer:
             seconds = {"search": searched, "first_word": None, "total": time.monotonic() - started}
-            return Answer(question, chosen, text, [], [], found, Checks([], [], []), refused_by, None, seconds, None)
+            return Answer(question, chosen, text, "", [], [], found, Checks([], [], []), refused_by, None, seconds, None)
 
         if len(chosen) == 2 and names_no_topic(question, [reports[i].company for i in chosen]):
             yield self._save(refuse(NAME_A_TOPIC, "topic", [], None))
@@ -201,21 +219,22 @@ class Assistant:
                 pieces.append(piece)
                 yield piece
         except LLMError as error:
-            if not pieces:
+            if not "".join(pieces).strip():
                 raise
             unfinished = str(error)
-        text = "".join(pieces).strip()
-        if not text:
+        reply = "".join(pieces)
+        if not reply.strip():
             raise LLMError("Qwen gave no answer. Please ask again.")
         if report.get("finish_reason") == "length":
             unfinished = "The answer reached the longest length allowed, so the end is missing."
 
-        refused = not unfinished and is_refusal(text)
-        yield self._save(Answer(question, chosen, REFUSAL if refused else _without_wrong_citations(text, kept), kept,
-                     [source for source in sources if source not in kept], found,
-                     Checks([], [], []) if refused else check(text, kept, question), "qwen" if refused else None, unfinished,
-                     {"search": searched, "first_word": first - started, "total": time.monotonic() - started},
-                     measure(asked, first, last, len(pieces), report)))
+        refused = not unfinished and is_refusal(reply)
+        text = REFUSAL if refused and PLAIN.fullmatch(_plain(reply)) else _without_wrong_citations(reply, kept).strip()
+        yield self._save(Answer(
+            question, chosen, text, reply, kept, [source for source in sources if source not in kept], found,
+            check(reply, kept), "qwen" if refused else None, unfinished,
+            {"search": searched, "first_word": first - started, "total": time.monotonic() - started},
+            measure(asked, first, last, len(pieces), report)))
 
     def _save(self, answer: Answer) -> Answer:
         if self.traces:
@@ -245,10 +264,27 @@ def _without_wrong_citations(text: str, sources: list[Source]) -> str:
     given = {source.number for source in sources}
 
     def correct(match: re.Match) -> str:
-        numbers = [n for n in re.findall(r"\d+", match[0]) if int(n) in given]
-        return f"{match[1]}[{', '.join(numbers)}]" if numbers else ""
+        cited = _cited(match["citation"])
+        right = [str(n) for n in cited if n in given]
+        if len(right) == len(cited):
+            return match[0]
+        return f"{match['before']}[{', '.join(right)}]{match['after']}" if right else ""
 
-    return re.sub(rf"(\s*){CITATION.pattern}", correct, text)
+    # With the round brackets that may be around it, or they would be left empty
+    corrected = re.sub(rf"(?P<before>\s*\(?)(?P<citation>{CITATION.pattern})(?P<after>\)?)", correct, text, flags=re.IGNORECASE)
+    return corrected if corrected.strip() else text
+
+
+def _cited(citation: str) -> list[int]:
+    """The passage numbers in one citation, with 1-3 written out as 1, 2, 3."""
+    numbers = re.sub(r"pages?\s*\d+", "", citation, flags=re.IGNORECASE)
+    numbers = re.sub(r"(\d+)\s*(?:-|–|to)\s*(\d+)", lambda m: " ".join(map(str, range(int(m[1]), int(m[2]) + 1))), numbers)
+    return list(dict.fromkeys(map(int, re.findall(r"\d+", numbers))))
+
+
+def _plain(text: str) -> str:
+    """A reply without its citations, quotation marks, bold type or bullet."""
+    return " ".join(re.sub(r"[*\"“”]", "", CITATION.sub("", text).replace("’", "'")).split()).lstrip("- ").strip()
 
 
 def _value(figure: str) -> float:

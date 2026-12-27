@@ -1,5 +1,6 @@
 import json
 import logging
+import threading
 from types import SimpleNamespace
 
 import pytest
@@ -36,6 +37,7 @@ class FakeLangfuse:
 
     def __init__(self, folder=None, broken=None):
         self.traces, self.deleted, self.broken, self.folder, self.saved_first = [], [], broken, folder, []
+        self.flushed = self.before_delete = lambda: None
         self.api = SimpleNamespace(trace=SimpleNamespace(delete_multiple=self._delete))
 
     def start_observation(self, *, trace_context, **what):
@@ -47,9 +49,10 @@ class FakeLangfuse:
         return self.traces[-1]
 
     def flush(self):
-        pass
+        self.flushed()
 
     def _delete(self, *, trace_ids):
+        self.before_delete()
         if self.broken:
             raise self.broken
         self.deleted += trace_ids
@@ -58,13 +61,13 @@ class FakeLangfuse:
 def answer(*reports, refused_by=None, text="Debt fell [1]."):
     hits = [Hit(10 + n, report.id, 5 + n, None, f"Debt of {report.company} fell.", 2.0 - n) for n, report in enumerate(reports)]
     sources = [Source(n, report, hit) for n, (report, hit) in enumerate(zip(reports, hits), start=1)]
-    return Answer("Did debt fall?", [r.id for r in reports], text, sources[:1], sources[1:], hits, Checks([1], [], ["7%"]),
+    return Answer("Did debt fall?", [r.id for r in reports], text, "What Qwen wrote", sources[:1], sources[1:], hits, Checks([1], [], ["7%"]),
                   refused_by, None, {"search": 1.5, "first_word": 20.0, "total": 24.0},
-                  ReplyStats(18.5, 40, 10.0, 900, 0, 700, "stop", "qwen"))
+                  ReplyStats(18.5, 40, 10.0, 800, 100, 700, "stop", "qwen"))
 
 
 def refused_early(refused_by, found=()):
-    return Answer("What changed?", [1, 2], REFUSAL, [], [], list(found), Checks([], [], []), refused_by, None,
+    return Answer("What changed?", [1, 2], REFUSAL, "", [], [], list(found), Checks([], [], []), refused_by, None,
                   {"search": None, "first_word": None, "total": 0.1}, None)
 
 
@@ -74,7 +77,8 @@ def saved(folder):
 
 
 @pytest.fixture
-def folder(tmp_path):
+def folder(tmp_path, monkeypatch):
+    monkeypatch.setattr("rag.traces.SETTLED", 0)  # as if every copy was sent long ago
     return tmp_path / "traces"
 
 
@@ -84,6 +88,7 @@ def test_a_trace_holds_everything_needed_to_explain_an_answer(folder):
     id = Traces(folder, FakeLangfuse()).save(answer(ACME, OTHER))
     trace = saved(folder)[id]
     assert (trace["question"], trace["text"], trace["refused_by"]) == ("Did debt fall?", "Debt fell [1].", None)
+    assert trace["reply"] == "What Qwen wrote"
     assert trace["found"] == [{"passage_id": 10, "report_id": 1, "page": 5, "score": 2.0},
                               {"passage_id": 11, "report_id": 2, "page": 6, "score": 1.0}]
     assert trace["sources"] == [{"number": 1, "name": "Acme 2025, page 5", "report_id": 1, "page": 5, "score": 2.0,
@@ -103,7 +108,8 @@ def test_langfuse_gets_a_step_for_the_search_and_one_for_qwen(folder):
     search, qwen = trace.steps
     assert search.what["as_type"] == "retriever" and [hit["page"] for hit in search.what["output"]] == [5, 6]
     assert qwen.what["as_type"] == "generation" and qwen.what["model"] == "qwen"
-    assert "Debt of Acme fell." in qwen.what["input"][1]["content"]
+    assert "Debt of Acme fell." in qwen.what["input"][1]["content"] and "Other" not in qwen.what["input"][1]["content"]
+    assert qwen.what["output"] == "What Qwen wrote" and trace.what["metadata"]["dropped"] == ["Other 2024, page 6"]
     assert qwen.what["usage_details"] == {"input": 900, "output": 40}
 
 
@@ -152,7 +158,100 @@ def test_nothing_is_sent_if_it_could_not_be_saved(tmp_path, caplog):
     assert traces.save(answer(ACME)) and client.traces == [] and "not saved" in caplog.text
 
 
+def test_text_that_cannot_be_saved_does_not_spoil_the_answer(folder, caplog):
+    client = FakeLangfuse()
+    assert Traces(folder, client).save(answer(ACME, text="broken \ud800")) and client.traces == []
+    assert "not saved" in caplog.text and list(folder.iterdir()) == []
+
+
+def test_a_record_that_is_half_saved_is_cleared_at_once(folder, monkeypatch):
+    traces = Traces(folder, None)
+    monkeypatch.setattr("pathlib.Path.replace", lambda *_: (_ for _ in ()).throw(OSError("disk")))
+    traces.save(answer(ACME))
+    assert list(folder.iterdir()) == []
+
+
 # ---------- deleting ----------
+
+def test_a_removal_while_another_waits_for_langfuse_is_not_lost(folder):
+    client = FakeLangfuse()
+    traces = Traces(folder, client)
+    first, second = traces.save(answer(ACME)), traces.save(answer(OTHER))
+    traces.remove_report(ACME.id)
+    results = []
+    other = threading.Thread(target=lambda: results.append(traces.finish_deleting()))
+
+    def meanwhile():
+        client.before_delete = lambda: None
+        traces.remove_report(OTHER.id)  # must not have to wait for Langfuse
+        other.start()
+    client.before_delete = meanwhile
+    assert traces.finish_deleting() is None
+    other.join(5)
+    assert results == [None] and set(client.deleted) == {first, second} and list(folder.iterdir()) == []
+
+
+def test_a_new_copy_is_deleted_again_later_in_case_it_had_not_arrived(folder, monkeypatch):
+    monkeypatch.setattr("rag.traces.SETTLED", 600)
+    client = FakeLangfuse()
+    id = Traces(folder, client).save(answer(ACME))
+    traces = Traces(folder, client)
+    traces.remove_report(ACME.id)
+    assert traces.finish_deleting() is None and client.deleted == [id]
+    now = __import__("time").time()
+    monkeypatch.setattr("rag.traces.time.time", lambda: now + 601)
+    assert Traces(folder, client).finish_deleting() is None and client.deleted == [id, id]
+    assert Traces(folder, client).finish_deleting() is None and client.deleted == [id, id]
+
+
+def test_copies_on_their_way_are_sent_before_any_are_deleted(folder):
+    client, order = FakeLangfuse(), []
+    client.flushed, client.before_delete = lambda: order.append("flush"), lambda: order.append("delete")
+    traces = Traces(folder, client)
+    traces.save(answer(ACME))
+    traces.remove_report(ACME.id)
+    traces.finish_deleting()
+    assert order == ["flush", "delete"]
+
+
+def test_a_crash_while_deleting_loses_track_of_nothing(folder, monkeypatch):
+    client = FakeLangfuse()
+    id = Traces(folder, client).save(answer(ACME))
+    with monkeypatch.context() as crash:
+        crash.setattr("pathlib.Path.unlink", lambda *_, **__: (_ for _ in ()).throw(KeyboardInterrupt))
+        with pytest.raises(KeyboardInterrupt):
+            Traces(folder, client).remove_report(ACME.id)
+    assert Traces(folder, client).finish_deleting() is None and client.deleted == [id]
+
+
+def test_a_damaged_record_cannot_stop_the_rest_or_survive(folder):
+    """Nobody can tell what it quotes, so it goes too."""
+    client = FakeLangfuse()
+    traces = Traces(folder, client)
+    acme, other = traces.save(answer(ACME)), traces.save(answer(OTHER))
+    for name, content in (("empty.json", ""), ("list.json", "[1]"), ("half.new", '{"question": "Did')):
+        (folder / name).write_text(content)
+    traces.remove_report(ACME.id)
+    assert saved(folder).keys() == {other} and not (folder / "half.new").exists()
+    assert traces.finish_deleting() is None and set(client.deleted) == {acme, "empty", "list"}
+
+
+def test_a_damaged_list_of_deletions_is_explained_once(folder):
+    client = FakeLangfuse()
+    traces = Traces(folder, client)
+    id = traces.save(answer(ACME))
+    (folder / "to-delete.json").write_text('["half')
+    traces.remove_report(ACME.id)
+    assert "could not be read" in traces.finish_deleting() and client.deleted == [id]
+    assert traces.finish_deleting() is None
+
+
+def test_only_records_whose_reports_are_all_there_are_kept(folder):
+    traces = Traces(folder, None)
+    kept, _, _ = [traces.save(a) for a in (answer(ACME), answer(ACME, OTHER), answer(OTHER))]
+    traces.keep_only({ACME.id})
+    assert saved(folder).keys() == {kept}
+
 
 def test_removing_a_report_deletes_only_the_traces_that_quote_it(folder):
     client = FakeLangfuse()
@@ -177,17 +276,18 @@ def test_deletions_wait_until_langfuse_can_be_reached(folder):
     assert Traces(folder, client).finish_deleting() is None and client.deleted == [id]  # only once
 
 
-def test_a_key_that_may_not_delete_is_explained(folder):
+@pytest.mark.parametrize("status, advice", [(401, "refused the keys"), (403, "Full access")])
+def test_keys_that_cannot_delete_are_explained(folder, caplog, status, advice):
     """Waiting would never help, so the message must not blame the connection."""
     refused = RuntimeError("no traces:delete permission for sk-lf-secret")
-    refused.status_code = 403
+    refused.status_code = status
     client = FakeLangfuse()
     traces = Traces(folder, client)
     id = traces.save(answer(ACME))
     client.broken = refused
     traces.remove_report(ACME.id)
     message = traces.finish_deleting()
-    assert "1 question" in message and "Full access" in message and "sk-lf" not in message
+    assert "1 question" in message and advice in message and "sk-lf" not in message + caplog.text
     client.broken = None  # as if .env now has another key
     assert traces.finish_deleting() is None and client.deleted == [id]
 
@@ -197,7 +297,8 @@ def test_deletions_wait_until_there_are_keys_again(folder):
     id = Traces(folder, client).save(answer(ACME))
     without = Traces(folder, None)
     without.remove_report(ACME.id)
-    assert "1 question" in without.finish_deleting()
+    message = without.finish_deleting()
+    assert "1 question" in message and "no Langfuse keys" in message
     assert Traces(folder, client).finish_deleting() is None and client.deleted == [id]
 
 
@@ -259,6 +360,32 @@ def test_a_report_removed_during_an_answer_leaves_no_trace(index, acme, folder):
         assistant.remove(acme.id)
         *_, last = parts
     assert last.text == "Yes [1]." and saved(folder) == {}
+
+
+def test_an_answer_being_saved_cannot_be_missed_by_a_removal(index, acme, folder, monkeypatch):
+    """The report goes after the answer has checked for it, but before the answer is saved."""
+    with FakeQwen(words=("Yes [1].",)) as fake:
+        traces = Traces(folder, None)
+        assistant = Assistant(index, LLMClient(fake.url), traces)
+        save, removal = traces.save, threading.Thread(target=lambda: assistant.remove(acme.id))
+
+        def slowly(answer):
+            removal.start()
+            removal.join(0.5)  # it can't finish until the answer is saved
+            return save(answer)
+        monkeypatch.setattr(traces, "save", slowly)
+        list(assistant.ask("Did debt fall?", [acme.id]))
+        removal.join(5)
+    assert index.reports() == [] and saved(folder) == {}
+
+
+def test_traces_go_even_if_the_report_is_only_partly_removed(index, acme, folder, monkeypatch):
+    traces = Traces(folder, None)
+    traces.save(answer(Report(acme.id, "Acme", 2025, 1, 1)))
+    monkeypatch.setattr(index.vectors, "remove", lambda _: (_ for _ in ()).throw(RuntimeError("chroma")))
+    with pytest.raises(RuntimeError):
+        Assistant(index, LLMClient("http://127.0.0.1:9"), traces).remove(acme.id)
+    assert saved(folder) == {}
 
 
 def test_starting_again_clears_what_a_crash_left(index, acme, folder):
