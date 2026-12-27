@@ -1,0 +1,204 @@
+import sqlite3
+from contextlib import closing
+
+import numpy as np
+import pytest
+
+from rag.index import ReportIndex
+from rag.ingest import ReportError
+from tests.fake_embedder import FakeEmbedder
+from tests.pdfs import make_pdf
+
+# Every page needs about 100 characters, or the report is refused as pictures of text.
+FILLER = " The directors reviewed this matter during the year and will report on it again in the next one."
+ACME = ["Net debt fell sharply after the sale of two factories." + FILLER,
+        "Our main risks are cyber attacks and the loss of key suppliers." + FILLER,
+        "Total borrowings were lower at year end." + FILLER]
+OTHER = ["Cyber risk is managed by a committee, and cyber insurance was renewed." + FILLER,
+         "Sales grew in every region." + FILLER]
+
+
+def fails(*args, **kwargs):
+    raise RuntimeError("stopped on purpose")
+
+
+@pytest.fixture
+def index(tmp_path):
+    return ReportIndex(tmp_path / "data", FakeEmbedder())
+
+
+@pytest.fixture
+def pdf(tmp_path):
+    return make_pdf(tmp_path / "acme.pdf", ACME)
+
+
+@pytest.fixture
+def acme(index, pdf):
+    return index.add(pdf, "Acme", 2025)
+
+
+@pytest.fixture
+def other(index, tmp_path):
+    return index.add(make_pdf(tmp_path / "other.pdf", OTHER), "Other", 2024)
+
+
+def row_counts(index):
+    with closing(sqlite3.connect(index.folder / "index" / "reports.db")) as db:
+        return [db.execute(f"SELECT count(*) FROM {table}").fetchone()[0]
+                for table in ("reports", "passages", "passage_words")]
+
+
+def saved_pdfs(index):
+    return sorted(file.name for file in (index.folder / "documents").iterdir())
+
+
+# ---------- adding ----------
+
+def test_added_report_is_listed_and_its_pdf_is_kept(index, pdf, acme):
+    assert (acme.company, acme.year, acme.pages, acme.passages) == ("Acme", 2025, 3, 3)
+    assert index.reports() == [acme]
+    assert index.pdf_path(acme.id).read_bytes() == pdf.read_bytes()
+    assert index.vectors.report_ids() == {acme.id}
+
+
+def test_same_pdf_cannot_be_added_twice(index, pdf, acme):
+    with pytest.raises(ReportError, match="already.*Acme 2025"):
+        index.add(pdf, "Acme", 2024)
+    assert index.reports() == [acme]
+
+
+def test_same_pdf_added_twice_at_once_is_still_refused(index, pdf, acme):
+    index.passages.find_copy = lambda sha256: None  # both adds looked before either had saved
+    with pytest.raises(ReportError, match="already"):
+        index.add(pdf, "Acme", 2024)
+    assert index.reports() == [acme] and index.vectors.report_ids() == {acme.id}
+    assert saved_pdfs(index) == [f"{acme.id}.pdf"]
+
+
+def test_unreadable_pdf_saves_nothing(index, tmp_path):
+    locked = make_pdf(tmp_path / "locked.pdf", ACME, password="secret")
+    with pytest.raises(ReportError, match="password"):
+        index.add(locked, "Acme", 2025)
+    assert index.reports() == [] and saved_pdfs(index) == []
+
+
+def test_failed_add_saves_nothing(index, pdf):
+    index.embedder.embed_passages = fails
+    with pytest.raises(RuntimeError):
+        index.add(pdf, "Acme", 2025)
+    assert index.reports() == [] and saved_pdfs(index) == []
+
+
+def test_failed_save_is_undone_in_both(index, pdf):
+    # ChromaDB accepts the embeddings, then SQLite fails to commit
+    index.passages.commit = fails
+    with pytest.raises(RuntimeError):
+        index.add(pdf, "Acme", 2025)
+    assert index.reports() == [] and index.vectors.report_ids() == set()
+    assert row_counts(index) == [0, 0, 0] and saved_pdfs(index) == []
+
+
+def test_more_passages_than_chromadb_takes_at_once(index, acme):
+    index.vectors.batch = 2
+    index.vectors.add(50, [501, 502, 503, 504, 505], np.eye(5, 384, dtype="float32"))
+    assert index.vectors.report_ids() == {acme.id, 50}
+    assert len(index.vectors.closest(np.eye(1, 384, dtype="float32")[0], [50], 10)) == 5
+
+
+# ---------- removing ----------
+
+def test_removing_leaves_nothing_behind(index, acme, other):
+    pdf = index.pdf_path(acme.id)
+    index.remove(acme.id)
+    assert not pdf.exists() and [r.id for r in index.reports()] == [other.id]
+    assert row_counts(index) == [1, other.passages, other.passages]
+    assert index.vectors.report_ids() == {other.id}
+    assert index.search_keywords("debt", [acme.id, other.id], 3) == []
+
+
+def test_removed_ids_are_never_used_again(index, pdf, acme):
+    old = index.search_keywords("cyber", [acme.id], 1)[0]
+    index.remove(acme.id)
+    again = index.add(pdf, "Acme", 2025)
+    assert again.id > acme.id
+    assert index.search_keywords("cyber", [again.id], 1)[0].passage_id > old.passage_id
+
+
+def test_report_disappears_even_if_its_embeddings_cannot_be_removed(index, acme):
+    pdf = index.pdf_path(acme.id)
+    index.vectors.remove = fails
+    with pytest.raises(RuntimeError):
+        index.remove(acme.id)
+    assert index.reports() == [] and not pdf.exists()
+
+
+# ---------- restarting ----------
+
+def test_index_survives_a_restart(index, acme):
+    again = ReportIndex(index.folder, FakeEmbedder())
+    assert again.reports() == [acme]
+    assert again.search_keywords("cyber", [acme.id], 3)[0].page == 2
+    assert again.vectors.report_ids() == {acme.id}
+
+
+def test_leftovers_from_a_crash_are_cleared_at_the_next_start(index, acme):
+    documents = index.folder / "documents"
+    index.vectors.add(99, [9999], np.eye(1, 384, dtype="float32"))  # in ChromaDB only
+    (documents / "99.pdf").write_bytes(b"leftover")
+    (documents / "my notes.pdf").write_bytes(b"not made by this app")
+    again = ReportIndex(index.folder, FakeEmbedder())
+    assert again.vectors.report_ids() == {acme.id}
+    assert saved_pdfs(again) == [f"{acme.id}.pdf", "my notes.pdf"]
+
+
+def test_report_that_lost_its_embeddings_is_named_and_can_be_removed(index, acme, other):
+    index.vectors.remove(acme.id)
+    again = ReportIndex(index.folder, FakeEmbedder())
+    with pytest.raises(ReportError, match="Acme 2025.*add it again"):
+        again.search_keywords("cyber", [acme.id, other.id], 3)
+    assert again.search_keywords("cyber", [other.id], 3)  # the others still work
+    again.remove(acme.id)
+    assert again.search_keywords("cyber", [acme.id, other.id], 3)
+
+
+# ---------- keyword search ----------
+
+def test_keyword_search_finds_the_page(index, acme):
+    hit = index.search_keywords("What about cyber?", [acme.id], 3)[0]
+    assert (hit.report_id, hit.page) == (acme.id, 2) and "cyber attacks" in hit.text
+
+
+def test_only_chosen_reports_are_searched(index, acme, other):
+    assert {hit.report_id for hit in index.search_keywords("cyber risk", [acme.id], 5)} == {acme.id}
+    assert index.search_keywords("cyber risk", [], 5) == []
+
+
+def test_best_match_comes_first_and_the_limit_is_kept(index, acme, other):
+    hits = index.search_keywords("cyber insurance directors", [acme.id, other.id], 4)
+    assert len(hits) == 4 and hits[0].report_id == other.id and hits[0].page == 1
+    assert [hit.score for hit in hits] == sorted((hit.score for hit in hits), reverse=True)
+
+
+def test_word_endings_match(index, acme):
+    assert index.search_keywords("risk", [acme.id], 3)[0].page == 2  # the page says "risks"
+
+
+@pytest.mark.parametrize("question", ['"cyber', "cyber AND (", "cyber*", "cyber - risk", "NEAR(cyber", "cyber's risk?",
+                                      "text:cyber", "cyber\x00", "CYBER_"])
+def test_punctuation_cannot_break_the_search(index, acme, question):
+    assert index.search_keywords(question, [acme.id], 3)[0].page == 2
+
+
+@pytest.mark.parametrize("question", ["", "What is it?", "???", "What's this?"])
+def test_no_useful_words_finds_nothing(index, acme, question):
+    assert index.search_keywords(question, [acme.id], 3) == []
+
+
+# ---------- closest embeddings ----------
+
+def test_closest_embeddings_come_from_the_chosen_reports(index, acme, other):
+    question = index.embedder.embed_question("cyber")
+    passage_id, similarity = index.vectors.closest(question, [acme.id], 2)[0]
+    assert passage_id == index.search_keywords("cyber", [acme.id], 1)[0].passage_id
+    assert similarity == pytest.approx(1, abs=1e-5)
+    assert index.vectors.closest(question, [], 2) == []

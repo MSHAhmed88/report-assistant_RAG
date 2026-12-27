@@ -1,0 +1,82 @@
+"""Adds, removes and searches reports, keeping SQLite and ChromaDB in step.
+
+The two can't share one transaction, so SQLite is the record of what exists. Anything found only in ChromaDB
+or only in the documents folder was left by a crash, and is cleared when the index is next opened.
+For the same reason only one program may use a folder at a time.
+"""
+import hashlib
+import re
+import shutil
+from pathlib import Path
+
+from rag.ingest import ReportError, read_pages, split_pages
+from rag.keywords import Hit, PassageStore, Report
+from rag.vectors import VectorStore
+
+
+class ReportIndex:
+    def __init__(self, folder: Path, embedder):
+        self.folder = Path(folder)
+        self.embedder = embedder
+        (self.folder / "index").mkdir(parents=True, exist_ok=True)
+        (self.folder / "documents").mkdir(exist_ok=True)
+        self.passages = PassageStore(self.folder / "index" / "reports.db")
+        self.vectors = VectorStore(self.folder / "index" / "chroma")
+        self._without_embeddings = self._tidy_up()
+
+    def add(self, pdf: Path, company: str, year: int) -> Report:
+        """Read a PDF and make it searchable. If anything fails, nothing is kept."""
+        sha256 = hashlib.sha256(Path(pdf).read_bytes()).hexdigest()
+        if copy := self.passages.find_copy(sha256):
+            raise ReportError(f"This report has already been added, as {copy.company} {copy.year}.")
+        pages = read_pages(pdf)
+        passages = split_pages(pages, self.embedder.count_tokens)
+        embeddings = self.embedder.embed_passages([passage.text for passage in passages])
+
+        report = None
+        try:
+            with self.passages.transaction() as connection:
+                report, ids = self.passages.add(connection, company, year, len(pages), sha256, passages)
+                shutil.copyfile(pdf, self.pdf_path(report.id))
+                self.vectors.add(report.id, ids, embeddings)
+        except BaseException:
+            if report:  # SQLite has undone its part
+                self._remove_files(report.id)
+            raise
+        return report
+
+    def reports(self) -> list[Report]:
+        return self.passages.reports()
+
+    def remove(self, report_id: int) -> None:
+        self.passages.remove(report_id)  # first, so the report is gone even if the rest is interrupted
+        self._without_embeddings.discard(report_id)
+        self._remove_files(report_id)
+
+    def pdf_path(self, report_id: int) -> Path:
+        return self.folder / "documents" / f"{report_id}.pdf"
+
+    def search_keywords(self, question: str, report_ids: list[int], limit: int) -> list[Hit]:
+        self._check(report_ids)
+        return self.passages.search(question, report_ids, limit)
+
+    def _check(self, report_ids: list[int]) -> None:
+        for report in self.reports() if self._without_embeddings.intersection(report_ids) else []:
+            if report.id in self._without_embeddings and report.id in report_ids:
+                raise ReportError(f"Part of {report.company} {report.year} is missing. Remove it, then add it again.")
+
+    def _remove_files(self, report_id: int) -> None:
+        """Clear everything about a report that isn't in SQLite."""
+        try:
+            self.vectors.remove(report_id)
+        finally:
+            self.pdf_path(report_id).unlink(missing_ok=True)
+
+    def _tidy_up(self) -> set[int]:
+        """Clear what a crash left behind. Returns the reports whose embeddings have been lost."""
+        known, embedded = {report.id for report in self.reports()}, self.vectors.report_ids()
+        saved = {int(file.stem) for file in (self.folder / "documents").glob("*.pdf")
+                 if re.fullmatch("[0-9]+", file.stem)}
+        for report_id in (embedded | saved) - known:
+            self._remove_files(report_id)
+        return known - embedded
