@@ -3,11 +3,13 @@ import json
 import pytest
 
 from evals import build_index
+from evals import retrieval
 from evals.build_index import build
 from evals.questions import Expected, Question
 from evals.reports import PublicReport
-from evals.retrieval import find, is_found, run
-from rag.index import Hit
+from evals.retrieval import find, is_answered, is_found, run
+from rag.index import Hit, ReportIndex
+from rag.ingest import ReportError
 from tests.fake_embedder import FakeEmbedder
 from tests.pdfs import make_pdf
 
@@ -19,8 +21,8 @@ COMPARISON = Question("two", "comparison", "test", "How did debt change?", ("acm
 NONE = Question("none", "unanswerable", "test", "Who is the caterer?", ("acme-2025",), ())
 
 
-def hit(report_id, page, score=1.0):
-    return Hit(page, report_id, page, None, "text", score)
+def hit(report_id, page, score=1.0, text="text"):
+    return Hit(page, report_id, page, None, text, score)
 
 
 class FakeIndex:
@@ -46,6 +48,25 @@ def test_is_found(question, hits, found):
     assert is_found(question, hits, IDS) is found
 
 
+def test_a_comparison_may_list_several_places_in_one_report():
+    question = Question("two", "comparison", "test", "How did debt change?", ("acme-2025", "acme-2024"),
+                        (*COMPARISON.expected, Expected("acme-2025", (30,), "borrowings fell")))
+    assert is_found(question, [hit(1, 4), hit(2, 8)], IDS) and is_found(question, [hit(1, 30), hit(2, 8)], IDS)
+
+
+@pytest.mark.parametrize("question, hits, answered", [
+    (SINGLE, [hit(1, 4, text="In May debt  fell again.")], True),
+    (SINGLE, [hit(1, 4, text="The right page, but a different paragraph.")], False),
+    (SINGLE, [hit(1, 5, text="debt fell")], False),       # those words on a page that wasn't agreed
+    (SINGLE, [hit(2, 4, text="debt fell")], False),
+    (COMPARISON, [hit(1, 4, text="debt fell"), hit(2, 7, text="debt rose")], True),
+    (COMPARISON, [hit(1, 4, text="debt fell"), hit(2, 7, text="something else")], False),
+    (NONE, [hit(1, 1)], None),
+])
+def test_is_answered_needs_the_answer_itself_not_only_its_page(question, hits, answered):
+    assert is_answered(question, hits, IDS) is answered
+
+
 def test_single_questions_get_three_passages_from_the_ticked_report():
     assert [h.report_id for h in find(FakeIndex(), SINGLE, IDS, "keyword")] == [1, 1, 1]
     assert len(find(FakeIndex(), NONE, IDS, "keyword")) == 3
@@ -68,34 +89,108 @@ def test_run_saves_and_prints_the_scores(tmp_path, capsys):
     assert file.name.startswith("retrieval-") and saved["settings"]["passage_limit"] == 250
     assert [(a["id"], a["method"], a["found"]) for a in saved["answers"]] == [
         ("one", "keyword", False), ("two", "keyword", False), ("none", "keyword", None)]
-    assert saved["answers"][0]["hits"][0] == {"report": "acme-2025", "page": 1, "score": 9.9}
+    assert saved["answers"][0]["hits"][0] == {"report": "acme-2025", "page": 1, "passage": 1, "score": 9.9}
     printed = capsys.readouterr().out
     assert "single (1)" in printed and "0/1" in printed
     assert "one: expected acme-2025 p4 or p9; found acme-2025 p1, acme-2025 p2, acme-2025 p3" in printed
     assert "none:" not in printed
 
 
-def test_index_is_built_once_and_rebuilt_when_something_changes(tmp_path, monkeypatch):
-    pdf = make_pdf(tmp_path / "acme-2025.pdf", ["Net debt fell sharply after the sale of two factories. " * 3] * 2)
-    report = PublicReport("acme-2025", "Acme", 2025, "https://example.com", build_index.fingerprint(pdf), tmp_path)
+def test_run_counts_pages_and_answers_separately(tmp_path, capsys):
+    class RightPageWrongPassage:
+        def search(self, question, report_ids, limit, method):
+            return [hit(1, 4)]
+
+    file = run(RightPageWrongPassage(), [SINGLE], IDS, ["keyword"], tmp_path)
+    answer = json.loads(file.read_text(encoding="utf-8"))["answers"][0]
+    assert answer["found"] is True and answer["answered"] is False
+    row = next(line for line in capsys.readouterr().out.splitlines() if line.startswith("keyword"))
+    assert row.split() == ["keyword", "1/1", "0/0", "0/1", "0/0", "0.000"]
+
+
+def test_saved_run_says_what_produced_it(tmp_path, monkeypatch):
+    def settings_of(**options):
+        file = run(FakeIndex(), [SINGLE], IDS, ["keyword"], tmp_path, **options)
+        return json.loads(file.read_text(encoding="utf-8"))["settings"]
+
+    before = settings_of(split="practice", index_name="index-abc")
+    assert (before["split"], before["index"], before["all_reports"]) == ("practice", "index-abc", False)
+    assert before["questions"] and before["code"] and before["versions"]["pypdf"]
+    monkeypatch.setattr(retrieval, "RAG", tmp_path / "changed")  # as if the search had been edited
+    (tmp_path / "changed").mkdir()
+    (tmp_path / "changed" / "index.py").write_text("different")
+    assert settings_of(split="practice", index_name="index-abc")["code"] != before["code"]
+
+
+def test_two_runs_in_the_same_second_are_both_kept(tmp_path):
+    files = {run(FakeIndex(), [SINGLE], IDS, ["keyword"], tmp_path) for _ in range(3)}
+    assert len(files) == 3 and all(file.exists() for file in files)
+
+
+def report_in(folder, name, text, company="Acme"):
+    pdf = make_pdf(folder / f"{name}.pdf", [text * 3] * 2)
+    return PublicReport(name, company, int(name[-4:]), "https://example.com", build_index.fingerprint(pdf), folder)
+
+
+@pytest.fixture
+def reports(tmp_path):
+    return [report_in(tmp_path, "acme-2025", "Net debt fell sharply after the sale of two factories. "),
+            report_in(tmp_path, "acme-2024", "Net debt rose sharply after the purchase of two factories. ")]
+
+
+def test_index_is_built_once(tmp_path, reports):
+    index, ids = build(tmp_path / "work", reports, FakeEmbedder())
+    assert ids == {f"{r.company.lower()}-{r.year}": r.id for r in index.reports()} and len(ids) == 2
     embedder = FakeEmbedder()
-    index, ids = build(tmp_path / "work", [report], embedder)
-    assert index.reports()[0].company == "Acme" and ids == {"acme-2025": index.reports()[0].id}
-
-    first = index.pdf_path(ids["acme-2025"]).stat().st_mtime_ns
-    index, ids = build(tmp_path / "work", [report], embedder)
-    assert index.pdf_path(ids["acme-2025"]).stat().st_mtime_ns == first
-
-    monkeypatch.setattr(build_index, "LIMIT", 100)
-    index, ids = build(tmp_path / "work", [report], embedder)
-    assert index.pdf_path(ids["acme-2025"]).stat().st_mtime_ns > first and len(index.reports()) == 1
+    embedder.embed_passages = None  # nothing is embedded the second time
+    again, same_ids = build(tmp_path / "work", reports, embedder)
+    assert again.folder == index.folder and same_ids == ids
 
 
-def test_a_half_built_index_is_built_again(tmp_path):
-    pdf = make_pdf(tmp_path / "acme-2025.pdf", ["Net debt fell sharply after the sale of two factories. " * 3])
-    good = PublicReport("acme-2025", "Acme", 2025, "https://example.com", build_index.fingerprint(pdf), tmp_path)
-    missing = PublicReport("acme-2024", "Acme", 2024, "https://example.com", "0", tmp_path)
-    with pytest.raises(Exception, match="Download"):
-        build(tmp_path / "work", [good, missing], FakeEmbedder())
-    index, ids = build(tmp_path / "work", [good], FakeEmbedder())
-    assert len(index.reports()) == 1
+@pytest.mark.parametrize("change", ["passage limit", "reading", "adding", "storing words", "versions", "reports"])
+def test_index_is_built_again_when_anything_it_depends_on_changes(tmp_path, reports, monkeypatch, change):
+    old, _ = build(tmp_path / "work", reports, FakeEmbedder())
+    if change == "passage limit":
+        monkeypatch.setattr(build_index, "LIMIT", 100)
+    elif change == "reading":
+        (tmp_path / "ingest.py").write_text("changed")
+        monkeypatch.setattr(build_index.ingest, "__file__", str(tmp_path / "ingest.py"))
+    elif change == "adding":
+        original = ReportIndex.add
+
+        def add(self, pdf, company, year):
+            return original(self, pdf, company, year)
+        monkeypatch.setattr(ReportIndex, "add", add)
+    elif change == "storing words":
+        monkeypatch.setattr(build_index.keywords, "TABLES", build_index.keywords.TABLES.replace("porter ", ""))
+    elif change == "versions":
+        monkeypatch.setattr(build_index, "versions", lambda: {"pypdf": "99"})
+    else:
+        reports = reports[:1]
+    new, ids = build(tmp_path / "work", reports, FakeEmbedder())
+    assert new.folder != old.folder and len(new.reports()) == len(ids) == len(reports)
+    assert not old.folder.exists()  # old indexes don't pile up
+
+
+def test_a_half_built_index_is_never_used(tmp_path, reports):
+    class StopsAtTheSecondReport(FakeEmbedder):
+        calls = 0
+
+        def embed_passages(self, texts):
+            self.calls += 1
+            if self.calls == 2:
+                raise RuntimeError("stopped on purpose")
+            return super().embed_passages(texts)
+
+    with pytest.raises(RuntimeError):
+        build(tmp_path / "work", reports, StopsAtTheSecondReport())
+    index, ids = build(tmp_path / "work", reports, FakeEmbedder())
+    assert len(index.reports()) == len(ids) == 2
+
+
+def test_missing_download_is_named_before_anything_is_deleted(tmp_path, reports):
+    old, _ = build(tmp_path / "work", reports, FakeEmbedder())
+    missing = PublicReport("acme-2023", "Acme", 2023, "https://example.com/2023", "0", tmp_path)
+    with pytest.raises(ReportError, match="https://example.com/2023"):
+        build(tmp_path / "work", [*reports, missing], FakeEmbedder())
+    assert old.folder.exists()

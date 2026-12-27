@@ -74,7 +74,8 @@ split = "test"
 question = "When did Nvidia split its shares, and by how much?"
 reports = ["nvidia-2025"]
 expected = [
-  { report = "nvidia-2025", pages = [33, 57, 114], quote = "stock split" },
+  { report = "nvidia-2025", pages = [33, 57], quote = "ten-for-one stock split" },
+  { report = "nvidia-2025", pages = [114], quote = "10-for-1 stock split effective June 7, 2024" },
 ]
 
 [[question]]

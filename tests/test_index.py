@@ -8,7 +8,7 @@ import pytest
 
 from rag import keywords
 from rag.index import DEFAULT_METHOD, Hit, ReportIndex, fuse
-from rag.ingest import ReportError, read_pages
+from rag.ingest import Passage, ReportError, read_pages
 from tests.fake_embedder import FakeEmbedder
 from tests.pdfs import make_pdf
 
@@ -358,6 +358,33 @@ def test_every_embedding_can_be_read_back(index, acme, other):
     assert len(ids) == other.passages and rows.shape == (other.passages, 384)
     best = ids[int(np.argmax(rows @ index.embedder.embed_question("sales")))]
     assert best == index.search_meaning("sales", [other.id], 1)[0].passage_id
+
+
+def test_searching_while_a_report_is_being_removed_still_fills_the_list(index, acme, other):
+    index.passages.remove(acme.id)  # SQLite has let it go, but ChromaDB hasn't yet
+    hits = index.search_meaning("debt", [acme.id, other.id], 2)
+    assert [hit.report_id for hit in hits] == [other.id] * 2
+
+
+def test_report_removed_in_the_middle_of_a_search(index, acme, other):
+    closest = index.vectors.closest
+
+    def removed_meanwhile(*args):
+        found = closest(*args)
+        index.vectors.closest = closest
+        index.remove(acme.id)
+        return found
+
+    index.vectors.closest = removed_meanwhile
+    assert [hit.report_id for hit in index.search_meaning("debt", [acme.id, other.id], 2)] == [other.id] * 2
+
+
+def test_searching_works_while_a_very_long_report_is_being_saved(index, acme, monkeypatch):
+    monkeypatch.setattr(keywords, "LOCK_WAIT", 0.1)
+    long = [Passage(page, None, f"{page} words about something else " * 40) for page in range(3000)]
+    with index.passages.transaction() as connection:
+        index.passages.add(connection, "Long", 2025, 3000, "abc", long)
+        assert index.search_keywords("cyber", [acme.id], 1)[0].page == 2
 
 
 # ---------- both searches together ----------

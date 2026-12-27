@@ -2,21 +2,37 @@
 so adding a report on the page can't change the scores.
 """
 import hashlib
+import inspect
 import json
 import shutil
 import time
+from importlib.metadata import version
 from pathlib import Path
 
 from evals.reports import WORKSPACE, PublicReport, check_download, fingerprint, load_reports
-from rag import embedder as embedder_module, ingest, keywords, vectors
+from rag import embedder as embedder_module, ingest, keywords
 from rag.embedder import MODEL, REVISION, Embedder
 from rag.index import ReportIndex
 from rag.ingest import LIMIT, OVERLAP
+from rag.vectors import VectorStore
 
 
 def settings() -> dict:
     """What the scores depend on. These are saved with every set of results."""
-    return {"model": MODEL, "model_revision": REVISION, "passage_limit": LIMIT, "overlap": OVERLAP}
+    return {"model": MODEL, "model_revision": REVISION, "passage_limit": LIMIT, "overlap": OVERLAP,
+            "versions": versions()}
+
+
+def versions() -> dict[str, str]:
+    """The libraries that could change the text or the embeddings."""
+    return {name: version(name) for name in ("pypdf", "tokenizers", "onnxruntime", "chromadb", "numpy")}
+
+
+def _code() -> list[str]:
+    """The code that reads and stores reports. Searching is left out, because it doesn't change what is stored."""
+    return [fingerprint(Path(ingest.__file__)), fingerprint(Path(embedder_module.__file__)), keywords.TABLES,
+            *(inspect.getsource(part) for part in (ReportIndex.add, keywords.PassageStore.add,
+                                                   VectorStore.__init__, VectorStore.add))]
 
 
 def build(folder: Path = WORKSPACE, reports: list[PublicReport] | None = None,
@@ -24,24 +40,23 @@ def build(folder: Path = WORKSPACE, reports: list[PublicReport] | None = None,
     """Open the index, and the id each report has in it. Built first if anything it depends on has changed."""
     reports = load_reports() if reports is None else reports
     embedder = embedder or Embedder()
-    # The code is included too, because a change to how pages are read or stored would otherwise be missed.
-    code = [fingerprint(Path(module.__file__)) for module in (ingest, embedder_module, keywords, vectors)]
-    everything = json.dumps([settings(), code, [(r.id, r.company, r.year, r.sha256) for r in reports]])
-    current = folder / f"index-{hashlib.sha256(everything.encode()).hexdigest()[:12]}"
-    finished = current / "ids.json"  # written last, so a half-built index is never used
-    if finished.exists():
-        return ReportIndex(current, embedder), json.loads(finished.read_text(encoding="utf-8"))
+    everything = json.dumps([settings(), _code(), [(r.id, r.company, r.year, r.sha256) for r in reports]])
+    name = f"index-{hashlib.sha256(everything.encode()).hexdigest()[:12]}"
+    for finished in folder.glob(f"{name}-*/ids.json"):  # written last, so a half-built index is never used
+        return ReportIndex(finished.parent, embedder), json.loads(finished.read_text(encoding="utf-8"))
 
     for report in reports:
         check_download(report)
     for old in folder.glob("index-*"):
         shutil.rmtree(old)
+    # A new name each time, because ChromaDB can't reopen a folder that was deleted while the program was running
+    current = folder / f"{name}-{time.time_ns()}"
     index, ids = ReportIndex(current, embedder), {}
     for report in reports:
         start = time.perf_counter()
         ids[report.id] = index.add(report.pdf, report.company, report.year).id
         print(f"Added {report.id} in {time.perf_counter() - start:.0f} seconds", flush=True)
-    finished.write_text(json.dumps(ids), encoding="utf-8")
+    (current / "ids.json").write_text(json.dumps(ids), encoding="utf-8")
     return index, ids
 
 

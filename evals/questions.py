@@ -79,11 +79,11 @@ def _problems(q: Question, text: Callable[[str, int], str]) -> list[str]:
             problems.append("the quote must be under 15 words")
             continue
         problems += [f"quote not found in {e.report}, page {page}: {e.quote}"
-                     for page in e.pages if not _contains(text(e.report, page), e.quote)]
+                     for page in e.pages if not contains(text(e.report, page), e.quote)]
     return problems
 
 
-def _contains(text: str, quote: str) -> bool:
+def contains(text: str, quote: str) -> bool:
     """Whether the quote is there as whole words and numbers: "700" is not in "13,700"."""
     return bool(re.search(rf"(?<!\w)(?<!\d[.,]){re.escape(_plain(quote))}(?!\w)(?![.,]\d)", _plain(text)))
 

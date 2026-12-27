@@ -66,6 +66,8 @@ class PassageStore:
         """Everything done with this connection is saved together at the end, or not at all."""
         connection = self._connect()
         try:
+            # Otherwise a very long report fills the cache, and everyone else has to wait until it is all saved
+            connection.execute("PRAGMA cache_spill = OFF")
             connection.execute("BEGIN IMMEDIATE")
             yield connection
             self.commit(connection)

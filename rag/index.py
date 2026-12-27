@@ -102,11 +102,18 @@ class ReportIndex:
         self._check(report_ids)
         if not question.strip() or not report_ids:
             return []
-        closest = self.vectors.closest(self.embedder.embed_question(question), report_ids, limit)
-        saved = self.passages.get([passage_id for passage_id, _ in closest])
-        # A passage that SQLite doesn't have belongs to a report that was just removed
-        return [Hit(passage_id, *saved[passage_id], similarity) for passage_id, similarity in closest
-                if passage_id in saved]
+        embedding = self.embedder.embed_question(question)
+        while True:
+            # A report being removed leaves SQLite first, so ChromaDB may still offer its passages for a moment
+            existing = self._existing(report_ids)
+            closest = self.vectors.closest(embedding, existing, limit)
+            saved = self.passages.get([passage_id for passage_id, _ in closest])
+            if self._existing(report_ids) == existing:  # nothing was removed while searching
+                return [Hit(passage_id, *saved[passage_id], similarity) for passage_id, similarity in closest
+                        if passage_id in saved]
+
+    def _existing(self, report_ids: list[int]) -> list[int]:
+        return [report.id for report in self.reports() if report.id in report_ids]
 
     def _check(self, report_ids: list[int]) -> None:
         for report in self.reports() if self._incomplete.intersection(report_ids) else []:
