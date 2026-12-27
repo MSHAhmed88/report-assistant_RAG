@@ -1,0 +1,13 @@
+__pycache__/
+.pytest_cache/
+# Your reports, both databases and the records of your questions
+rag/documents/
+rag/index/
+rag/traces/
+# Downloaded public reports and their index, and test runs
+evals/workspace/
+evals/results/
+# Langfuse keys
+.env
+# Working notes made while building
+.superpowers/

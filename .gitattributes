@@ -1,0 +1,2 @@
+# The code runs in Linux, where Windows line endings break scripts, so always keep LF.
+* text=auto eol=lf
