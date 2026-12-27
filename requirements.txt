@@ -2,7 +2,7 @@ pypdf>=7.4,<8
 cryptography  # lets pypdf open reports that restrict editing
 chromadb>=1.5.9,<2
 onnxruntime>=1.32,<2
-tokenizers
+tokenizers>=1.0.1,<2
 huggingface_hub>=2.8,<3
 numpy>=2,<3
 pytest>=9,<10
