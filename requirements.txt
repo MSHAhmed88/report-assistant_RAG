@@ -5,5 +5,7 @@ onnxruntime>=1.32,<2
 tokenizers>=1.0.1,<2
 huggingface_hub>=2.8,<3
 numpy>=2,<3
+langfuse>=5.3,<6
+python-dotenv>=1.2,<2  # reads the Langfuse keys from .env
 pytest>=9,<10
 fpdf2>=2.9,<3  # makes small PDFs for the tests

@@ -12,6 +12,7 @@ from pathlib import Path
 from statistics import median
 
 from evals.build_index import build, settings
+from evals.langfuse_copy import copy_safely
 from evals.questions import SPLITS, Expected, Question, contains, load_questions
 from evals.reports import FOLDER, fingerprint
 from rag import reranker
@@ -126,11 +127,14 @@ def main() -> None:
     parser.add_argument("--all-reports", action="store_true", help="search every report, not only the ticked ones")
     args = parser.parse_args()
     index, ids = build()
-    run(index, load_questions(split=args.split), ids, [args.method] if args.method else list(METHODS), RESULTS,
-        args.all_reports, args.split, index.folder.name)
+    questions = load_questions(split=args.split)
+    file = run(index, questions, ids, [args.method] if args.method else list(METHODS), RESULTS,
+               args.all_reports, args.split, index.folder.name)
     if args.all_reports:
         print("Many facts are repeated every year. The same answer in another year's report is counted as wrong here,\n"
               "so these scores make searching every report look worse than it is.")
+    if args.split == "test":  # practice runs are for trying things out
+        copy_safely(file, questions)
 
 
 if __name__ == "__main__":

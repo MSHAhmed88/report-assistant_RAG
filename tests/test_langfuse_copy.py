@@ -1,0 +1,236 @@
+import json
+from types import SimpleNamespace
+
+import pytest
+
+from evals import langfuse_copy
+from evals.langfuse_copy import DATASET, connect, copy_run, copy_safely
+from evals.questions import Expected, Question
+
+QUESTIONS = [
+    Question("staff", "single", "test", "How many staff?", ("acme-2024",),
+             (Expected("acme-2024", (4, 9), "29,600 staff"),)),
+    Question("growth", "comparison", "test", "Did sales grow?", ("acme-2024", "acme-2025"),
+             (Expected("acme-2024", (7,), "sales of 5"), Expected("acme-2025", (8,), "sales of 6"))),
+    Question("moon", "unanswerable", "test", "Is there a moon base?", ("acme-2024",), ()),
+]
+
+
+class FakeLangfuse:
+    """Keeps what it is given, and runs experiments in the way Langfuse does: a question that fails is left out."""
+
+    def __init__(self, broken: Exception | None = None):
+        self.items, self.saves, self.experiments, self.broken = {}, 0, [], broken
+
+    def create_dataset(self, *, name, description):
+        if self.broken:
+            raise self.broken
+        self.dataset = name
+
+    def create_dataset_item(self, *, dataset_name, id, input, expected_output, metadata):
+        assert dataset_name == self.dataset
+        self.saves += 1
+        self.items[id] = SimpleNamespace(id=id, input=input, expected_output=expected_output, metadata=metadata)
+
+    def get_dataset(self, name):
+        assert name == self.dataset
+        return SimpleNamespace(items=list(self.items.values()))
+
+    def run_experiment(self, *, name, run_name, description, data, task, evaluators, run_evaluators, max_concurrency,
+                       metadata):
+        results = []
+        for item in data:
+            try:
+                output = task(item=item)
+            except Exception:
+                continue
+            given = dict(input=item.input, output=output, expected_output=item.expected_output, metadata=item.metadata)
+            scores = [score for evaluator in evaluators for score in evaluator(**given)]
+            results.append(SimpleNamespace(item=item, output=output, evaluations=scores))
+        totals = [score for evaluator in run_evaluators for score in evaluator(item_results=results)]
+        self.experiments.append(SimpleNamespace(
+            name=name, run_name=run_name, results=results, totals={t.name: t.value for t in totals},
+            max_concurrency=max_concurrency, metadata=metadata))
+        return SimpleNamespace(item_results=results, experiment_url=f"https://langfuse.test/{len(self.experiments)}")
+
+
+def answer(id, kind, method, found, answered, seconds=0.5):
+    return {"id": id, "kind": kind, "split": "test", "method": method, "found": found, "answered": answered,
+            "seconds": seconds, "hits": [{"report": "acme-2024", "page": 4, "passage": 17, "score": 0.9}]}
+
+
+@pytest.fixture
+def results(tmp_path):
+    file = tmp_path / "retrieval-1.json"
+    file.write_text(json.dumps({
+        "time": "2026-12-27T16:11:48",
+        "settings": {"model": "bge", "passage_limit": 250, "versions": {"numpy": "2"}, "split": "test",
+                     "all_reports": False},
+        "answers": [answer("staff", "single", "keyword", False, False), answer("growth", "comparison", "keyword", True, False),
+                    answer("moon", "unanswerable", "keyword", None, None),
+                    answer("staff", "single", "both", True, True, 0.7), answer("growth", "comparison", "both", True, True),
+                    answer("moon", "unanswerable", "both", None, None)]}), encoding="utf-8")
+    return file
+
+
+@pytest.fixture
+def env(tmp_path, monkeypatch):
+    """A .env file for a test, so that the real keys are never used."""
+    for name in ("LANGFUSE_PUBLIC_KEY", "LANGFUSE_SECRET_KEY", "LANGFUSE_BASE_URL"):
+        monkeypatch.delenv(name, raising=False)
+
+    def write(public="", secret="", address="https://langfuse.test"):
+        file = tmp_path / ".env"
+        file.write_text(f"LANGFUSE_PUBLIC_KEY={public}\nLANGFUSE_SECRET_KEY={secret}\nLANGFUSE_BASE_URL={address}\n")
+        return file
+    return write
+
+
+def test_no_client_without_keys(env, tmp_path):
+    assert connect(env()) is None
+    assert connect(tmp_path / "missing") is None
+
+
+def test_one_key_without_the_other_is_a_mistake(env):
+    with pytest.raises(ValueError, match="LANGFUSE_SECRET_KEY"):
+        connect(env(public="pk-test"))
+
+
+def test_keys_and_address_come_from_the_file(env, monkeypatch):
+    monkeypatch.setattr(langfuse_copy, "Langfuse", lambda **given: given)
+    given = connect(env("pk-test", "sk-test"))
+    assert (given["public_key"], given["secret_key"], given["base_url"]) == ("pk-test", "sk-test", "https://langfuse.test")
+
+
+def test_each_question_is_saved_once_under_its_own_id(results):
+    client = FakeLangfuse()
+    copy_run(client, results, QUESTIONS)
+    assert client.dataset == DATASET
+    assert set(client.items) == {"staff", "growth", "moon"} and client.saves == 3
+    assert client.items["staff"].input == {"question": "How many staff?", "reports": ["acme-2024"]}
+    assert client.items["staff"].expected_output == [{"report": "acme-2024", "pages": [4, 9], "quote": "29,600 staff"}]
+    assert client.items["moon"].expected_output == "The report doesn't say"
+
+
+def test_only_questions_that_changed_are_saved_again(results, tmp_path):
+    client = FakeLangfuse()
+    copy_run(client, results, QUESTIONS)
+    client.items["staff"].input = {"question": "An older wording", "reports": ["acme-2024"]}
+    second = tmp_path / "retrieval-2.json"
+    second.write_text(results.read_text())
+    copy_run(client, second, QUESTIONS)
+    assert client.saves == 4 and client.items["staff"].input["question"] == "How many staff?"
+
+
+def test_one_experiment_for_each_method_one_question_at_a_time(results):
+    client = FakeLangfuse()
+    copy_run(client, results, QUESTIONS, label="First version")
+    assert [e.run_name for e in client.experiments] == ["First version: keyword", "First version: both"]
+    assert all(e.max_concurrency == 1 for e in client.experiments)
+
+
+def test_experiments_are_named_by_time_if_there_is_no_label(results):
+    client = FakeLangfuse()
+    copy_run(client, results, QUESTIONS)
+    assert client.experiments[0].run_name == "2026-12-27 16:11:48: keyword"
+
+
+def test_a_run_over_every_report_says_so(results):
+    saved = json.loads(results.read_text())
+    saved["settings"]["all_reports"] = True
+    results.write_text(json.dumps(saved))
+    client = FakeLangfuse()
+    copy_run(client, results, QUESTIONS)
+    assert client.experiments[0].run_name == "2026-12-27 16:11:48: keyword, every report searched"
+
+
+def test_the_saved_hits_and_scores_are_what_is_sent(results):
+    client = FakeLangfuse()
+    copy_run(client, results, QUESTIONS)
+    keyword, both = ({r.item.id: r for r in e.results} for e in client.experiments)
+    assert both["staff"].output == [{"report": "acme-2024", "page": 4, "passage": 17, "score": 0.9}]
+    scores = lambda result: {s.name: s.value for s in result.evaluations}
+    assert scores(keyword["staff"]) == {"found": 0, "answered": 0, "seconds": 0.5}
+    assert scores(both["staff"]) == {"found": 1, "answered": 1, "seconds": 0.7}
+    assert scores(both["moon"]) == {"seconds": 0.5}
+
+
+def test_the_totals_match_the_local_table(results):
+    client = FakeLangfuse()
+    copy_run(client, results, QUESTIONS)
+    assert client.experiments[0].totals == {
+        "single: found": 0, "comparison: found": 1, "single: answered": 0, "comparison: answered": 0}
+    assert client.experiments[1].totals == {
+        "single: found": 1, "comparison: found": 1, "single: answered": 1, "comparison: answered": 1}
+
+
+def test_settings_are_sent_as_text(results):
+    client = FakeLangfuse()
+    copy_run(client, results, QUESTIONS)
+    sent = client.experiments[0].metadata
+    assert sent["model"] == "bge" and sent["passage_limit"] == "250" and sent["results_file"] == "retrieval-1.json"
+    assert all(isinstance(value, str) for value in sent.values())
+
+
+def test_questions_that_were_not_in_the_run_are_left_out(results):
+    client = FakeLangfuse()
+    client.items["old"] = SimpleNamespace(id="old", input="?", expected_output=None, metadata=None)
+    copy_run(client, results, QUESTIONS)
+    assert "old" not in {r.item.id for r in client.experiments[0].results}
+
+
+def test_copying_the_same_run_again_adds_nothing(results):
+    client = FakeLangfuse()
+    copy_run(client, results, QUESTIONS)
+    copy_run(client, results, QUESTIONS)
+    assert len(client.experiments) == 2
+
+
+def test_a_copy_that_stopped_halfway_carries_on_where_it_stopped(results):
+    client = FakeLangfuse()
+    real, calls = client.run_experiment, []
+
+    def fail_second(**given):
+        calls.append(given["run_name"])
+        if len(calls) == 2:
+            raise ConnectionError
+        return real(**given)
+    client.run_experiment = fail_second
+    with pytest.raises(ConnectionError):
+        copy_run(client, results, QUESTIONS)
+    copy_run(client, results, QUESTIONS)
+    assert [e.run_name[-7:] for e in client.experiments] == ["keyword", "8: both"]
+
+
+def test_a_missing_result_is_an_error(results):
+    client = FakeLangfuse()
+    real = client.run_experiment
+
+    def lose_one(**given):
+        return real(**{**given, "data": given["data"][1:]})
+    client.run_experiment = lose_one
+    with pytest.raises(RuntimeError, match="2 of 3"):
+        copy_run(client, results, QUESTIONS)
+
+
+def test_a_result_for_an_unknown_question_is_an_error(results):
+    with pytest.raises(ValueError, match="growth"):
+        copy_run(FakeLangfuse(), results, [q for q in QUESTIONS if q.id != "growth"])
+
+
+def test_without_keys_copying_is_skipped(results, capsys):
+    copy_safely(results, QUESTIONS, connect=lambda: None)
+    assert "no Langfuse keys" in capsys.readouterr().out
+
+
+class Refused(Exception):
+    status_code = 401
+
+
+@pytest.mark.parametrize("error, reason", [
+    (ConnectionError("sk-lf-secret"), "ConnectionError"), (Refused("sk-lf-secret"), "refused the keys")])
+def test_a_langfuse_error_does_not_fail_the_run(results, capsys, error, reason):
+    copy_safely(results, QUESTIONS, connect=lambda: FakeLangfuse(error))
+    printed = capsys.readouterr().out
+    assert "Saved here, but not copied to Langfuse" in printed and reason in printed
+    assert "sk-lf" not in printed
