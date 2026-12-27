@@ -1,15 +1,22 @@
 """Copies a saved run to Langfuse, where versions of the search can be compared side by side.
 
 The file saved on this PC stays the record: nothing is searched again, and a run succeeds without Langfuse.
+Langfuse's client doesn't say when results are lost on the way, so they are read back before a copy is called done.
 What is sent is the questions, the agreed pages and short quotes, and which pages were found, but no passages.
 
 Copy an earlier run with: python -m evals.langfuse_copy evals/results/FILE.json --label "First version"
 """
 import argparse
 import json
+import math
 import os
+import subprocess
+import sys
+import time
 from collections.abc import Callable
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
+from uuid import uuid4
 
 from dotenv import dotenv_values
 from langfuse import Evaluation, Langfuse
@@ -21,6 +28,7 @@ DATASET = "report-assistant-v1"
 ENV = FOLDER.parent / ".env"
 KEYS = ("LANGFUSE_PUBLIC_KEY", "LANGFUSE_SECRET_KEY")
 RESULTS = ("found", "answered")
+LIMIT = 180  # seconds for a whole copy. It normally takes well under a minute
 
 
 def connect(env: Path = ENV) -> Langfuse | None:
@@ -35,6 +43,16 @@ def connect(env: Path = ENV) -> Langfuse | None:
                     base_url=settings.get("LANGFUSE_BASE_URL") or None, timeout=20)
 
 
+def copy_in_time(results: Path, label: str | None = None, limit: float = LIMIT,
+                 command: tuple[str, ...] = (sys.executable, "-m", "evals.langfuse_copy")) -> None:
+    """Copy a run in a separate program, which can be stopped. The client can otherwise wait for many minutes."""
+    try:
+        subprocess.run([*command, str(results), *(["--label", label] if label else [])], timeout=limit, cwd=FOLDER.parent)
+    except subprocess.TimeoutExpired:
+        print("Saved here, but Langfuse took too long, so part of the copy may be missing. To try again:\n"
+              f"python -m evals.langfuse_copy {results}")
+
+
 def copy_safely(results: Path, questions: list[Question], label: str | None = None,
                 connect: Callable[[], Langfuse | None] = connect) -> bool:
     """Copy a run if there are keys. A problem is explained, but never spoils a run that is already saved."""
@@ -43,8 +61,9 @@ def copy_safely(results: Path, questions: list[Question], label: str | None = No
         if client is None:
             print("Not copied to Langfuse: there are no Langfuse keys in .env.")
             return False
+        print("Copying to Langfuse...", flush=True)
         for method, link in copy_run(client, results, questions, label).items():
-            print(f"In Langfuse, {method}: {link}")
+            print(f"In Langfuse, {method}: {link or 'open the project in Langfuse to see it'}")
         return True
     except Exception as error:
         # Only messages written here are shown, because one from a library could contain a key.
@@ -56,8 +75,9 @@ def copy_safely(results: Path, questions: list[Question], label: str | None = No
         return False
 
 
-def copy_run(client: Langfuse, results: Path, questions: list[Question], label: str | None = None) -> dict[str, str]:
-    """Copy each method of a saved run as one experiment. Returns the link to each."""
+def copy_run(client: Langfuse, results: Path, questions: list[Question], label: str | None = None,
+             wait: float = 45, pause: float = 2) -> dict[str, str | None]:
+    """Copy each method of a saved run as one experiment. Returns the link to each, once everything has arrived."""
     saved = json.loads(results.read_text(encoding="utf-8"))
     answers = {}
     for answer in saved["answers"]:
@@ -67,27 +87,69 @@ def copy_run(client: Langfuse, results: Path, questions: list[Question], label: 
     if unknown:
         raise ValueError(f"these questions are no longer in retrieval.toml: {', '.join(sorted(unknown))}")
 
+    if any(result not in row for method in answers.values() for row in method.values() for result in RESULTS):
+        raise ValueError("this run was saved before 'found' and 'answered' were both measured, so it can't be compared")
+
     # Langfuse would add the same results a second time, so the methods already copied are noted beside the file.
     note = results.with_suffix(".langfuse")
     links = json.loads(note.read_text(encoding="utf-8")) if note.exists() else {}
     items = _save_questions(client, [q for q in questions if q.id in asked])
-    name = label or saved["time"].replace("T", " ")
+    when = saved["time"].replace("T", " ")
+    name = f"{label} ({when})" if label else when
     ending = ", every report searched" if saved["settings"]["all_reports"] else ""
     details = {key: value if isinstance(value, str) else json.dumps(value) for key, value in saved["settings"].items()}
+    start = datetime.now(UTC) - timedelta(minutes=5)  # in case the two clocks differ
     for method, rows in answers.items():
         if method in links:
+            print(f"{method} is already in Langfuse, so it was not sent again.")
             continue
-        data = [items[id] for id in rows]
+        experiment = uuid4().hex  # Langfuse would otherwise merge two runs that have the same name
         result = client.run_experiment(
             name=f"Search: {method}", run_name=f"{name}: {method}{ending}",
             description="Results saved on the PC and copied here. The time is in the score called seconds.",
-            data=data, task=_replay(rows), evaluators=[_scores(rows)], run_evaluators=[_totals(rows)],
-            max_concurrency=1, metadata={**details, "method": method, "results_file": results.name})
-        if len(result.item_results) != len(data):  # Langfuse leaves out a question that fails, and carries on
-            raise RuntimeError(f"only {len(result.item_results)} of {len(data)} questions were copied for {method}")
+            data=[items[id] for id in rows], task=_replay(rows), evaluators=[_scores(rows)], run_evaluators=[_totals(rows)],
+            max_concurrency=1, metadata={**details, "method": method, "results_file": results.name}, experiment_id=experiment)
+        deadline = time.monotonic() + wait
+        while problem := _missing(client, experiment, rows, start):
+            if time.monotonic() > deadline:
+                raise RuntimeError(f"{problem} for {method}. Part of it may be there: delete that experiment, then try again")
+            time.sleep(pause)
         links[method] = result.experiment_url
         note.write_text(json.dumps(links, indent=1), encoding="utf-8")
     return links
+
+
+def _missing(client: Langfuse, experiment: str, rows: dict[str, dict], start: datetime) -> str | None:
+    """What has not arrived in Langfuse yet, or None if every score is there and is the same as the saved one."""
+    try:
+        items = _read_all(client.api.experiments.list_items, from_start_time=start, experiment_id=experiment,
+                          fields="core,scores")
+        totals = _read_all(client.api.scores.get_many, experiment_id=experiment)
+    except Exception as error:  # it may be busy, so this is tried again until the time is up
+        return f"the copy could not be checked ({type(error).__name__})"
+    arrived = {item.experiment_item_id for item in items
+               if item.experiment_item_id in rows and _same(item.scores, _scores(rows)(metadata={"id": item.experiment_item_id}))}
+    if len(arrived) != len(rows) or len(items) != len(rows):
+        return f"{len(arrived)} of {len(rows)} questions arrived"
+    wanted = _totals(rows)()
+    names = {score.name for score in wanted}
+    return None if _same([t for t in totals if t.name in names], wanted) else "the totals didn't arrive"
+
+
+def _read_all(read: Callable, **what) -> list:
+    found, cursor = [], None
+    while True:
+        page = read(**what, limit=100, cursor=cursor)
+        found += page.data
+        cursor = page.meta.cursor
+        if not cursor:
+            return found
+
+
+def _same(there: list | None, wanted: list) -> bool:
+    values = {score.name: score.value for score in there or []}
+    return values.keys() == {score.name for score in wanted} and all(
+        math.isclose(values[score.name], score.value) for score in wanted)
 
 
 def _save_questions(client: Langfuse, questions: list[Question]) -> dict:

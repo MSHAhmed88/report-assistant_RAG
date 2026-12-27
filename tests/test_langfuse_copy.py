@@ -1,10 +1,12 @@
 import json
+import sys
+import time
 from types import SimpleNamespace
 
 import pytest
 
 from evals import langfuse_copy
-from evals.langfuse_copy import DATASET, connect, copy_run, copy_safely
+from evals.langfuse_copy import DATASET, connect, copy_in_time, copy_run, copy_safely
 from evals.questions import Expected, Question
 
 QUESTIONS = [
@@ -17,10 +19,30 @@ QUESTIONS = [
 
 
 class FakeLangfuse:
-    """Keeps what it is given, and runs experiments in the way Langfuse does: a question that fails is left out."""
+    """Keeps what it is given, and behaves like the real one: a question that fails is left out, and results that
+    don't arrive are never reported. lost names what doesn't arrive, and late is how many looks it takes to show up.
+    """
 
-    def __init__(self, broken: Exception | None = None):
+    def __init__(self, broken: Exception | None = None, lost: str | None = None, late: int = 0):
         self.items, self.saves, self.experiments, self.broken = {}, 0, [], broken
+        self.lost, self.late, self.link = lost, late, "https://langfuse.test/{}"
+        self.api = SimpleNamespace(experiments=SimpleNamespace(list_items=self._list_items),
+                                   scores=SimpleNamespace(get_many=self._get_scores))
+
+    def _list_items(self, *, from_start_time, experiment_id, fields, limit, cursor):
+        self.late -= 1
+        [experiment] = [e for e in self.experiments if e.id == experiment_id]
+        items = [] if self.lost == "questions" or self.late >= 0 else [
+            SimpleNamespace(experiment_item_id=r.item.id, scores=None if self.lost == "scores" else r.evaluations)
+            for r in experiment.results]
+        start = int(cursor or 0)  # two on each page, to check that every page is read
+        more = str(start + 2) if start + 2 < len(items) else None
+        return SimpleNamespace(data=items[start:start + 2], meta=SimpleNamespace(cursor=more))
+
+    def _get_scores(self, *, experiment_id, limit, cursor):
+        [experiment] = [e for e in self.experiments if e.id == experiment_id]
+        scores = [] if self.lost == "totals" else [SimpleNamespace(name=n, value=v) for n, v in experiment.totals.items()]
+        return SimpleNamespace(data=scores, meta=SimpleNamespace(cursor=None))
 
     def create_dataset(self, *, name, description):
         if self.broken:
@@ -37,7 +59,7 @@ class FakeLangfuse:
         return SimpleNamespace(items=list(self.items.values()))
 
     def run_experiment(self, *, name, run_name, description, data, task, evaluators, run_evaluators, max_concurrency,
-                       metadata):
+                       metadata, experiment_id):
         results = []
         for item in data:
             try:
@@ -49,9 +71,9 @@ class FakeLangfuse:
             results.append(SimpleNamespace(item=item, output=output, evaluations=scores))
         totals = [score for evaluator in run_evaluators for score in evaluator(item_results=results)]
         self.experiments.append(SimpleNamespace(
-            name=name, run_name=run_name, results=results, totals={t.name: t.value for t in totals},
+            id=experiment_id, name=name, run_name=run_name, results=results, totals={t.name: t.value for t in totals},
             max_concurrency=max_concurrency, metadata=metadata))
-        return SimpleNamespace(item_results=results, experiment_url=f"https://langfuse.test/{len(self.experiments)}")
+        return SimpleNamespace(item_results=results, experiment_url=self.link and self.link.format(len(self.experiments)))
 
 
 def answer(id, kind, method, found, answered, seconds=0.5):
@@ -125,7 +147,8 @@ def test_only_questions_that_changed_are_saved_again(results, tmp_path):
 def test_one_experiment_for_each_method_one_question_at_a_time(results):
     client = FakeLangfuse()
     copy_run(client, results, QUESTIONS, label="First version")
-    assert [e.run_name for e in client.experiments] == ["First version: keyword", "First version: both"]
+    assert [e.run_name for e in client.experiments] == [
+        "First version (2026-12-27 16:11:48): keyword", "First version (2026-12-27 16:11:48): both"]
     assert all(e.max_concurrency == 1 for e in client.experiments)
 
 
@@ -179,11 +202,12 @@ def test_questions_that_were_not_in_the_run_are_left_out(results):
     assert "old" not in {r.item.id for r in client.experiments[0].results}
 
 
-def test_copying_the_same_run_again_adds_nothing(results):
+def test_copying_the_same_run_again_adds_nothing_and_says_so(results, capsys):
     client = FakeLangfuse()
-    copy_run(client, results, QUESTIONS)
-    copy_run(client, results, QUESTIONS)
-    assert len(client.experiments) == 2
+    links = copy_run(client, results, QUESTIONS)
+    assert "already" not in capsys.readouterr().out
+    assert copy_run(client, results, QUESTIONS, label="New name") == links
+    assert len(client.experiments) == 2 and "keyword is already in Langfuse" in capsys.readouterr().out
 
 
 def test_a_copy_that_stopped_halfway_carries_on_where_it_stopped(results):
@@ -202,7 +226,54 @@ def test_a_copy_that_stopped_halfway_carries_on_where_it_stopped(results):
     assert [e.run_name[-7:] for e in client.experiments] == ["keyword", "8: both"]
 
 
-def test_a_missing_result_is_an_error(results):
+def test_two_runs_with_the_same_label_stay_apart(results, tmp_path):
+    second = tmp_path / "retrieval-2.json"
+    second.write_text(results.read_text())
+    client = FakeLangfuse()
+    copy_run(client, results, QUESTIONS, label="Same")
+    copy_run(client, second, QUESTIONS, label="Same")
+    assert len({e.id for e in client.experiments}) == 4
+
+
+@pytest.mark.parametrize("lost, message", [
+    ("questions", "0 of 3 questions arrived"), ("scores", "0 of 3 questions arrived"), ("totals", "totals didn't arrive")])
+def test_results_that_never_arrive_are_noticed_and_can_be_sent_again(results, lost, message):
+    with pytest.raises(RuntimeError, match=message):
+        copy_run(FakeLangfuse(lost=lost), results, QUESTIONS, wait=0.05, pause=0.01)
+    client = FakeLangfuse()
+    copy_run(client, results, QUESTIONS)
+    assert len(client.experiments) == 2
+
+
+def test_results_may_take_a_while_to_arrive(results):
+    assert set(copy_run(FakeLangfuse(late=3), results, QUESTIONS, wait=5, pause=0.01)) == {"keyword", "both"}
+
+
+def test_a_problem_while_checking_is_tried_again(results):
+    client = FakeLangfuse()
+    real, calls = client._list_items, []
+
+    def busy_once(**given):
+        calls.append(1)
+        if len(calls) == 1:
+            raise ConnectionError
+        return real(**given)
+    client.api.experiments.list_items = busy_once
+    assert len(copy_run(client, results, QUESTIONS, wait=5, pause=0.01)) == 2
+
+
+def test_a_run_saved_before_both_scores_existed_is_refused_before_sending(results):
+    saved = json.loads(results.read_text())
+    for row in saved["answers"]:
+        del row["answered"]
+    results.write_text(json.dumps(saved))
+    client = FakeLangfuse()
+    with pytest.raises(ValueError, match="answered"):
+        copy_run(client, results, QUESTIONS)
+    assert not client.items and not client.experiments
+
+
+def test_one_missing_result_is_noticed(results):
     client = FakeLangfuse()
     real = client.run_experiment
 
@@ -210,7 +281,7 @@ def test_a_missing_result_is_an_error(results):
         return real(**{**given, "data": given["data"][1:]})
     client.run_experiment = lose_one
     with pytest.raises(RuntimeError, match="2 of 3"):
-        copy_run(client, results, QUESTIONS)
+        copy_run(client, results, QUESTIONS, wait=0.05, pause=0.01)
 
 
 def test_a_result_for_an_unknown_question_is_an_error(results):
@@ -219,7 +290,7 @@ def test_a_result_for_an_unknown_question_is_an_error(results):
 
 
 def test_without_keys_copying_is_skipped(results, capsys):
-    copy_safely(results, QUESTIONS, connect=lambda: None)
+    assert copy_safely(results, QUESTIONS, connect=lambda: None) is False
     assert "no Langfuse keys" in capsys.readouterr().out
 
 
@@ -230,7 +301,43 @@ class Refused(Exception):
 @pytest.mark.parametrize("error, reason", [
     (ConnectionError("sk-lf-secret"), "ConnectionError"), (Refused("sk-lf-secret"), "refused the keys")])
 def test_a_langfuse_error_does_not_fail_the_run(results, capsys, error, reason):
-    copy_safely(results, QUESTIONS, connect=lambda: FakeLangfuse(error))
+    assert copy_safely(results, QUESTIONS, connect=lambda: FakeLangfuse(error)) is False
     printed = capsys.readouterr().out
     assert "Saved here, but not copied to Langfuse" in printed and reason in printed
     assert "sk-lf" not in printed
+
+
+def test_a_copy_that_worked_prints_the_links(results, capsys):
+    assert copy_safely(results, QUESTIONS, connect=FakeLangfuse) is True
+    assert "keyword: https://langfuse.test/1" in capsys.readouterr().out
+
+
+def test_a_missing_link_is_explained(results, capsys):
+    client = FakeLangfuse()
+    client.link = None
+    assert copy_safely(results, QUESTIONS, connect=lambda: client) is True
+    printed = capsys.readouterr().out
+    assert "None" not in printed and "open the project in Langfuse" in printed
+
+
+def test_a_setting_outside_the_file_wins(env, monkeypatch):
+    monkeypatch.setattr(langfuse_copy, "Langfuse", lambda **given: given)
+    monkeypatch.setenv("LANGFUSE_BASE_URL", "https://other.test")
+    given = connect(env("pk-test", "sk-test"))
+    assert given["base_url"] == "https://other.test" and given["timeout"] <= 20
+
+
+def test_a_stuck_copy_is_stopped(results, capsys):
+    start = time.perf_counter()
+    copy_in_time(results, limit=1, command=[sys.executable, "-c", "import time; time.sleep(30)"])
+    assert time.perf_counter() - start < 10
+    assert "Saved here, but Langfuse took too long" in capsys.readouterr().out
+
+
+def test_the_copy_is_given_the_file_and_label(results, tmp_path):
+    seen = tmp_path / "seen"
+    code = f"import sys; open({str(seen)!r}, 'w').write('|'.join(sys.argv[1:]))"
+    copy_in_time(results, "With re-ranker", command=[sys.executable, "-c", code])
+    assert seen.read_text() == f"{results}|--label|With re-ranker"
+    copy_in_time(results, command=[sys.executable, "-c", code])
+    assert seen.read_text() == str(results)

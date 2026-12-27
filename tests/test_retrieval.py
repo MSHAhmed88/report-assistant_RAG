@@ -11,6 +11,7 @@ from evals.retrieval import find, is_answered, is_found, run
 from rag.index import Hit, ReportIndex
 from rag.ingest import ReportError
 from tests.fake_embedder import FakeEmbedder
+from tests.fake_reranker import FakeReranker
 from tests.pdfs import make_pdf
 
 IDS = {"acme-2025": 1, "acme-2024": 2}
@@ -123,6 +124,32 @@ def test_saved_run_says_what_produced_it(tmp_path, monkeypatch):
     assert settings_of(split="practice", index_name="index-abc")["code"] != before["code"]
 
 
+@pytest.mark.parametrize("new, same", [
+    ("LIMIT = 3  # was 2\nDEFAULT_METHOD = 'both'\n", True), ("LIMIT = 4\nDEFAULT_METHOD = 'keyword'\n", False)])
+def test_only_code_that_could_change_a_result_changes_the_fingerprint(tmp_path, monkeypatch, new, same):
+    """The default isn't used in a test run, and the scores are written in a comment beside it afterwards."""
+    monkeypatch.setattr(retrieval, "RAG", tmp_path)
+    (tmp_path / "index.py").write_text("LIMIT = 3\nDEFAULT_METHOD = 'keyword'\n")
+    before = retrieval.describe(None)["code"]
+    (tmp_path / "index.py").write_text(new)
+    assert (retrieval.describe(None)["code"] == before) is same
+
+
+@pytest.mark.parametrize("options, copied", [
+    ([], [None]), (["--label", "New search"], ["New search"]), (["--split", "practice"], [])])
+def test_only_runs_of_the_test_questions_are_copied(tmp_path, monkeypatch, options, copied):
+    calls = []
+    index = FakeIndex()
+    index.folder = tmp_path
+    monkeypatch.setattr(retrieval, "build", lambda: (index, IDS))
+    monkeypatch.setattr(retrieval, "load_questions", lambda split: [SINGLE])
+    monkeypatch.setattr(retrieval, "RESULTS", tmp_path)
+    monkeypatch.setattr(retrieval, "copy_in_time", lambda file, label: calls.append((file.exists(), label)))
+    monkeypatch.setattr("sys.argv", ["retrieval", *options])
+    retrieval.main()
+    assert calls == [(True, label) for label in copied]
+
+
 def test_two_runs_in_the_same_second_are_both_kept(tmp_path):
     files = {run(FakeIndex(), [SINGLE], IDS, ["keyword"], tmp_path) for _ in range(3)}
     assert len(files) == 3 and all(file.exists() for file in files)
@@ -144,8 +171,9 @@ def test_index_is_built_once(tmp_path, reports):
     assert ids == {f"{r.company.lower()}-{r.year}": r.id for r in index.reports()} and len(ids) == 2
     embedder = FakeEmbedder()
     embedder.embed_passages = None  # nothing is embedded the second time
-    again, same_ids = build(tmp_path / "work", reports, embedder)
-    assert again.folder == index.folder and same_ids == ids
+    reranker = FakeReranker()
+    again, same_ids = build(tmp_path / "work", reports, embedder, reranker)
+    assert again.folder == index.folder and same_ids == ids and again.reranker is reranker
 
 
 @pytest.mark.parametrize("change", ["passage limit", "reading", "models", "adding", "storing words", "versions", "reports"])

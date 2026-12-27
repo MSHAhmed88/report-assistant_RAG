@@ -4,6 +4,7 @@ passages it finds contain the answer itself, which is what the language model wi
 Run it with: bash scripts/run_retrieval_eval.sh
 """
 import argparse
+import ast
 import hashlib
 import json
 import time
@@ -12,7 +13,7 @@ from pathlib import Path
 from statistics import median
 
 from evals.build_index import build, settings
-from evals.langfuse_copy import copy_safely
+from evals.langfuse_copy import copy_in_time
 from evals.questions import SPLITS, Expected, Question, contains, load_questions
 from evals.reports import FOLDER, fingerprint
 from rag import reranker
@@ -90,10 +91,18 @@ def run(index: ReportIndex, questions: list[Question], ids: dict[str, int], meth
 
 def describe(index_name: str | None) -> dict:
     """What produced a set of results, so that two versions of the search can't be confused."""
-    code = "".join(fingerprint(file) for file in sorted(RAG.glob("*.py")))
+    code = "".join(_meaning(file) for file in sorted(RAG.glob("*.py")))
     return {**settings(), "reranker": reranker.MODEL, "reranker_revision": reranker.REVISION,
             "index": index_name, "code": hashlib.sha256(code.encode()).hexdigest()[:12],
             "questions": fingerprint(FOLDER / "retrieval.toml")[:12]}
+
+
+def _meaning(file: Path) -> str:
+    """The code without its comments, or the default method, which are edited once the scores are known."""
+    tree = ast.parse(file.read_text(encoding="utf-8"))
+    tree.body = [part for part in tree.body if not (
+        isinstance(part, ast.Assign) and getattr(part.targets[0], "id", None) == "DEFAULT_METHOD")]
+    return f"{file.name} {ast.dump(tree)}"
 
 
 def save(results: Path, name: str, details: dict) -> Path:
@@ -125,6 +134,7 @@ def main() -> None:
     parser.add_argument("--split", choices=SPLITS, default="test", help="use practice while changing the search")
     parser.add_argument("--method", choices=METHODS, help="score one method instead of all of them")
     parser.add_argument("--all-reports", action="store_true", help="search every report, not only the ticked ones")
+    parser.add_argument("--label", help="a name for this version of the search, shown in Langfuse")
     args = parser.parse_args()
     index, ids = build()
     questions = load_questions(split=args.split)
@@ -134,7 +144,7 @@ def main() -> None:
         print("Many facts are repeated every year. The same answer in another year's report is counted as wrong here,\n"
               "so these scores make searching every report look worse than it is.")
     if args.split == "test":  # practice runs are for trying things out
-        copy_safely(file, questions)
+        copy_in_time(file, args.label)
 
 
 if __name__ == "__main__":

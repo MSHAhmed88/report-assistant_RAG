@@ -38,9 +38,10 @@ def without_company(question: str, companies: set[str]) -> str:
         endings.insert(0, words.pop())
     if not words:
         return question
-    name = r"\s+".join(map(re.escape, words)) + "".join(rf"(?:\s+{re.escape(ending)})?" for ending in endings)
-    # Not before a number, because "Microsoft 365" is a product
-    topic = re.sub(rf"(?<!\w){name}(?:['’]s)?(?!\w)(?!\s+\d)", " ", question, flags=re.IGNORECASE)
+    name = r"\s+".join(map(re.escape, words)) + "".join(
+        rf"(?:\s+{re.escape(ending.rstrip('.'))}\.?)?" for ending in endings)
+    # Not before a number, because "Microsoft 365" is a product. "Microsoft's 2025 revenue" is fine to shorten.
+    topic = re.sub(rf"(?<!\w){name}(?:['’]s(?!\w)|(?!\w|['’]s|[\s-]+\d))", " ", question, flags=re.IGNORECASE)
     return " ".join(topic.split()) if useful_words(topic) else question
 
 

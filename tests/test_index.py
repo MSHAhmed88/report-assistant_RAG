@@ -460,6 +460,10 @@ def test_reranking_without_the_model_is_refused(index, acme):
     ("What is owed?", {"Company"}, "What is owed?"),
     ("What is owed?", {" "}, "What is owed?"),
     ("What is owed?", set(), "What is owed?"),
+    ("Did Acme's 2025 revenue grow?", {"Acme Inc."}, "Did 2025 revenue grow?"),
+    ("What does Acme-365 cost?", {"Acme"}, "What does Acme-365 cost?"),
+    ("What does Acme Inc sell?", {"Acme Inc."}, "What does sell?"),
+    ("What does Acme Inc. sell?", {"Acme Inc."}, "What does sell?"),
 ])
 def test_company_name_is_left_out(question, companies, topic):
     assert without_company(question, companies) == topic
@@ -480,3 +484,8 @@ def test_both_searches_leave_out_the_name_when_one_company_is_chosen(index, tmp_
     other = index.add(make_pdf(tmp_path / "other.pdf", OTHER), "Other", 2024)
     index.search_meaning("Does Acme or Other owe more?", [acme.id, other.id], 1)
     assert asked[-1] == "Does Acme or Other owe more?"
+
+
+def test_the_name_is_left_out_even_if_there_are_other_companies_reports(index, acme, other):
+    assert index.topic("What is Acme's debt?", [acme.id]) == "What is debt?"
+    assert index.topic("Is Acme's debt above Other's?", [acme.id, other.id]) == "Is Acme's debt above Other's?"
