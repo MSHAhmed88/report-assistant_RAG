@@ -94,7 +94,7 @@ def run(index: ReportIndex, questions: list[Question], ids: dict[str, int], meth
 
 def describe(index_name: str | None) -> dict:
     """What produced a set of results, so that two versions of the search can't be confused."""
-    code = "".join(_meaning(RAG / f"{name}.py") for name in SEARCH_CODE if (RAG / f"{name}.py").exists())
+    code = "".join(meaning(RAG / f"{name}.py") for name in SEARCH_CODE if (RAG / f"{name}.py").exists())
     return {**settings(), "reranker": reranker.MODEL, "reranker_revision": reranker.REVISION,
             "passages": PASSAGES, "each_report": EACH_REPORT,
             "sqlite": keywords.sqlite3.sqlite_version, "python": platform.python_version(),
@@ -102,7 +102,7 @@ def describe(index_name: str | None) -> dict:
             "questions": fingerprint(FOLDER / "retrieval.toml")[:12]}
 
 
-def _meaning(file: Path) -> str:
+def meaning(file: Path) -> str:
     """The code without its comments, or the default method, which are edited once the scores are known."""
     tree = ast.parse(file.read_text(encoding="utf-8"))
     tree.body = [part for part in tree.body if not (

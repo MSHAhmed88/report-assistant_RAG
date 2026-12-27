@@ -757,3 +757,62 @@ expected = [
   { report = "nvidia-2024", pages = [77], quote = "$395 million, $398 million, and $399 million in cash dividends" },
   { report = "nvidia-2026", pages = [33, 43, 76], quote = "cash dividends to our shareholders of $974 million" },
 ]
+
+# ---------- practice: questions the reports can't answer, added to tune when Qwen should refuse ----------
+# In the first five the report covers something close, which is when a wrong answer is most tempting.
+
+[[question]]
+id = "practice-no-nv25-returns"
+kind = "unanswerable"
+split = "practice"
+question = "How many products did customers send back to Nvidia?"
+reports = ["nvidia-2025"]
+
+[[question]]
+id = "practice-no-ms24-hack-cost"
+kind = "unanswerable"
+split = "practice"
+question = "How much money did Microsoft lose because of the hack in November 2023?"
+reports = ["microsoft-2024"]
+
+[[question]]
+id = "practice-no-ms26-github"
+kind = "unanswerable"
+split = "practice"
+question = "How many people use GitHub?"
+reports = ["microsoft-2026"]
+
+[[question]]
+id = "practice-no-nv26-wafer-price"
+kind = "unanswerable"
+split = "practice"
+question = "How much does TSMC charge Nvidia for each wafer?"
+reports = ["nvidia-2026"]
+
+[[question]]
+id = "practice-no-ms-linkedin-members"
+kind = "unanswerable"
+split = "practice"
+question = "Did the number of LinkedIn members grow?"
+reports = ["microsoft-2025", "microsoft-2026"]
+
+[[question]]
+id = "practice-no-everest"
+kind = "unanswerable"
+split = "practice"
+question = "How tall is Mount Everest?"
+reports = ["microsoft-2025"]
+
+[[question]]
+id = "practice-no-world-cup"
+kind = "unanswerable"
+split = "practice"
+question = "Who won the football World Cup in 2022?"
+reports = ["nvidia-2026"]
+
+[[question]]
+id = "practice-no-boiled-egg"
+kind = "unanswerable"
+split = "practice"
+question = "How long should I boil an egg?"
+reports = ["nvidia-2024"]

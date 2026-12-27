@@ -223,7 +223,7 @@ def test_a_citation_to_a_passage_that_was_not_given_is_taken_out_of_the_text(ind
 
 
 @pytest.mark.parametrize("reply, shown", [
-    ("It is high ([7]).", "It is high."), ("High [1-9].", "High [1, 2, 3]."), ("In [2025] it rose [1].", "In [2025] it rose [1]."),
+    ("It is high ([7]).", "It is high."), ("High [1], [7].", "High [1]."), ("High, [7] and rising.", "High, and rising."), ("High [1-9].", "High [1, 2, 3]."), ("In [2025] it rose [1].", "In [2025] it rose [1]."),
     ("[7]", "[7]")])  # nothing would be left
 def test_taking_out_a_wrong_citation_leaves_the_rest_alone(index, acme, reply, shown):
     assert ask(index, "Is the cyber risk high?", [acme], words=(reply,))[0][-1].text == shown

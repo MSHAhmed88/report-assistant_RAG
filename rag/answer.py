@@ -270,8 +270,8 @@ def _without_wrong_citations(text: str, sources: list[Source]) -> str:
             return match[0]
         return f"{match['before']}[{', '.join(right)}]{match['after']}" if right else ""
 
-    # With the round brackets that may be around it, or they would be left empty
-    corrected = re.sub(rf"(?P<before>\s*\(?)(?P<citation>{CITATION.pattern})(?P<after>\)?)", correct, text, flags=re.IGNORECASE)
+    # With the comma after another citation, or the round brackets, that would be left behind
+    corrected = re.sub(rf"(?P<before>(?:(?<=\])\s*,)?\s*\(?)(?P<citation>{CITATION.pattern})(?P<after>\)?)", correct, text, flags=re.IGNORECASE)
     return corrected if corrected.strip() else text
 
 
