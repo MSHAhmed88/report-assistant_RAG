@@ -79,8 +79,11 @@ class Traces:
         except Exception as error:
             log.warning("Copies were not deleted from Langfuse: %s", type(error).__name__)
             questions = "1 question" if len(waiting) == 1 else f"{len(waiting)} questions"
-            return (f"Langfuse still has copies of {questions} about removed reports. "
-                    "They will be deleted when the app next starts and can reach it.")
+            if getattr(error, "status_code", None) == 403:
+                solution = "Its key isn't allowed to delete them. Put a key with Full access in .env, or delete them there."
+            else:
+                solution = "They will be deleted when the app next starts and can reach it."
+            return f"Langfuse still has copies of {questions} about removed reports. {solution}"
         (self.folder / TO_DELETE).unlink()
         return None
 

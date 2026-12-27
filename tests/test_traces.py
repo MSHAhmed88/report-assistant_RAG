@@ -177,6 +177,21 @@ def test_deletions_wait_until_langfuse_can_be_reached(folder):
     assert Traces(folder, client).finish_deleting() is None and client.deleted == [id]  # only once
 
 
+def test_a_key_that_may_not_delete_is_explained(folder):
+    """Waiting would never help, so the message must not blame the connection."""
+    refused = RuntimeError("no traces:delete permission for sk-lf-secret")
+    refused.status_code = 403
+    client = FakeLangfuse()
+    traces = Traces(folder, client)
+    id = traces.save(answer(ACME))
+    client.broken = refused
+    traces.remove_report(ACME.id)
+    message = traces.finish_deleting()
+    assert "1 question" in message and "Full access" in message and "sk-lf" not in message
+    client.broken = None  # as if .env now has another key
+    assert traces.finish_deleting() is None and client.deleted == [id]
+
+
 def test_deletions_wait_until_there_are_keys_again(folder):
     client = FakeLangfuse()
     id = Traces(folder, client).save(answer(ACME))
