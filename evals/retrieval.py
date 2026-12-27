@@ -5,7 +5,6 @@ Run it with: bash scripts/run_retrieval_eval.sh
 import argparse
 import json
 import time
-from collections.abc import Callable
 from datetime import datetime
 from pathlib import Path
 from statistics import median
@@ -13,29 +12,23 @@ from statistics import median
 from evals.build_index import build, settings
 from evals.questions import SPLITS, Question, load_questions
 from evals.reports import FOLDER
-from rag.index import Hit, ReportIndex
+from rag.index import METHODS, Hit, ReportIndex
 
 RESULTS = FOLDER / "results"
 PASSAGES = 3  # given to the language model for each question
 EACH_REPORT = 2  # for a comparison, so that neither report is crowded out
 
-METHODS: dict[str, Callable[[ReportIndex, str, list[int], int], list[Hit]]] = {
-    "keyword": lambda index, question, report_ids, limit: index.search_keywords(question, report_ids, limit),
-    "meaning": lambda index, question, report_ids, limit: index.search_meaning(question, report_ids, limit),
-}
-
 
 def find(index: ReportIndex, question: Question, ids: dict[str, int], method: str,
          all_reports: bool = False) -> list[Hit]:
     """The passages the app would use. all_reports ignores which reports are ticked, to show how much ticking helps."""
-    search = METHODS[method]
     comparison = question.kind == "comparison"
     if all_reports:
-        return search(index, question.question, list(ids.values()), 2 * EACH_REPORT if comparison else PASSAGES)
+        return index.search(question.question, list(ids.values()), 2 * EACH_REPORT if comparison else PASSAGES, method)
     ticked = [ids[report] for report in question.reports]
     if comparison:
-        return [hit for report_id in ticked for hit in search(index, question.question, [report_id], EACH_REPORT)]
-    return search(index, question.question, ticked, PASSAGES)
+        return [hit for report_id in ticked for hit in index.search(question.question, [report_id], EACH_REPORT, method)]
+    return index.search(question.question, ticked, PASSAGES, method)
 
 
 def is_found(question: Question, hits: list[Hit], ids: dict[str, int]) -> bool | None:

@@ -7,7 +7,7 @@ import numpy as np
 import pytest
 
 from rag import keywords
-from rag.index import ReportIndex
+from rag.index import DEFAULT_METHOD, Hit, ReportIndex, fuse
 from rag.ingest import ReportError, read_pages
 from tests.fake_embedder import FakeEmbedder
 from tests.pdfs import make_pdf
@@ -358,3 +358,34 @@ def test_every_embedding_can_be_read_back(index, acme, other):
     assert len(ids) == other.passages and rows.shape == (other.passages, 384)
     best = ids[int(np.argmax(rows @ index.embedder.embed_question("sales")))]
     assert best == index.search_meaning("sales", [other.id], 1)[0].passage_id
+
+
+# ---------- both searches together ----------
+
+def hits(*passage_ids):
+    return [Hit(passage_id, 1, 1, None, "text", 1 / place) for place, passage_id in enumerate(passage_ids, start=1)]
+
+
+def test_second_in_both_lists_beats_first_in_only_one():
+    fused = fuse([hits(1, 2, 3), hits(4, 2, 5)], 5)
+    assert [hit.passage_id for hit in fused] == [2, 1, 4, 3, 5]  # 2 appears once
+    assert fused[0].score == pytest.approx(2 / 62) and fused[1].score == pytest.approx(1 / 61)
+
+
+def test_one_empty_list_changes_nothing():
+    assert [hit.passage_id for hit in fuse([[], hits(3, 1, 2)], 3)] == [3, 1, 2]
+    assert fuse([[], []], 3) == [] and len(fuse([hits(1, 2, 3)], 2)) == 2
+
+
+def test_search_can_use_either_method_or_both(index, acme):
+    keyword = index.search("cyber debt", [acme.id], 3, "keyword")
+    meaning = index.search("cyber debt", [acme.id], 3, "meaning")
+    assert keyword == index.search_keywords("cyber debt", [acme.id], 3)
+    assert meaning == index.search_meaning("cyber debt", [acme.id], 3)
+    assert index.search("cyber debt", [acme.id], 3, "both") == fuse([keyword, meaning], 3)
+    assert index.search("cyber debt", [acme.id], 3) == index.search("cyber debt", [acme.id], 3, DEFAULT_METHOD)
+
+
+def test_unknown_method_is_refused(index, acme):
+    with pytest.raises(ValueError, match="guess"):
+        index.search("debt", [acme.id], 3, "guess")

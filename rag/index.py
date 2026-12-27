@@ -8,11 +8,32 @@ import hashlib
 import re
 import shutil
 import threading
+from dataclasses import replace
 from pathlib import Path
 
 from rag.ingest import ReportError, read_pages, split_pages
 from rag.keywords import Hit, PassageStore, Report
 from rag.vectors import VectorStore
+
+METHODS = ("keyword", "meaning", "both")
+# Chosen by a rule set before any scores were seen: use both only if that finds more than the better single method.
+# Of 30 questions about one report: keyword 17, meaning 19, both 19. Of 10 comparisons: 6, 5 and 5.
+DEFAULT_METHOD = "meaning"
+CANDIDATES = 20  # taken from each search before combining them
+
+
+def fuse(rankings: list[list[Hit]], limit: int, k: int = 60) -> list[Hit]:
+    """Combine lists by position, because their scores can't be compared. Being in both lists counts for most.
+
+    This is reciprocal rank fusion, and 60 is the value it is normally used with.
+    """
+    scores, found = {}, {}
+    for ranking in rankings:
+        for rank, hit in enumerate(ranking, start=1):
+            scores[hit.passage_id] = scores.get(hit.passage_id, 0) + 1 / (k + rank)
+            found.setdefault(hit.passage_id, hit)
+    best = sorted(scores, key=scores.get, reverse=True)[:limit]
+    return [replace(found[passage_id], score=scores[passage_id]) for passage_id in best]
 
 
 class ReportIndex:
@@ -61,6 +82,16 @@ class ReportIndex:
 
     def pdf_path(self, report_id: int) -> Path:
         return self.folder / "documents" / f"{report_id}.pdf"
+
+    def search(self, question: str, report_ids: list[int], limit: int, method: str = DEFAULT_METHOD) -> list[Hit]:
+        if method == "keyword":
+            return self.search_keywords(question, report_ids, limit)
+        if method == "meaning":
+            return self.search_meaning(question, report_ids, limit)
+        if method == "both":
+            return fuse([self.search_keywords(question, report_ids, CANDIDATES),
+                         self.search_meaning(question, report_ids, CANDIDATES)], limit)
+        raise ValueError(f"Unknown search method: {method}")
 
     def search_keywords(self, question: str, report_ids: list[int], limit: int) -> list[Hit]:
         self._check(report_ids)

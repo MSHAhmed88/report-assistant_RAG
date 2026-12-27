@@ -26,7 +26,7 @@ def hit(report_id, page, score=1.0):
 class FakeIndex:
     """Acme 2025 always has the best matches."""
 
-    def search_keywords(self, question, report_ids, limit):
+    def search(self, question, report_ids, limit, method):
         hits = [hit(report_id, page, 10 / report_id - page / 10) for report_id in report_ids for page in range(1, 6)]
         return sorted(hits, key=lambda h: -h.score)[:limit]
 
