@@ -10,9 +10,8 @@ import textwrap
 from collections.abc import Callable
 from pathlib import Path
 
-from evals.answers import summary
 from evals.questions import Question, load_questions
-from rag.answer import REFUSAL
+from evals.scores import is_refusal_in_doubt, summary
 
 KEYS = {"y": "yes", "p": "partly", "n": "no"}
 PROMPTS = {
@@ -62,13 +61,9 @@ def mark(results: Path, questions: list[Question], ask: Callable[[str], str], sh
 def _marks_needed(row: dict) -> list[str]:
     if row["unfinished"]:
         return []
-    refusal = []
-    if row["refused_by"]:
-        if row["refused_by"] != "qwen" or row["text"] == REFUSAL:
-            return []
-        refusal = ["refusal"]
-        if row.get("marks", {}).get("refusal") != "no":
-            return refusal
+    refusal = ["refusal"] if is_refusal_in_doubt(row) else []
+    if (refusal or row["refused_by"]) and row.get("marks", {}).get("refusal") != "no":
+        return refusal
     supported = ["supported"] if row["checks"]["cited"] or row["kind"] == "unanswerable" else []
     return refusal + supported + (["correct"] if row["kind"] != "unanswerable" else [])
 
@@ -76,7 +71,7 @@ def _marks_needed(row: dict) -> list[str]:
 def _show_answer(row: dict, place: int, total: int, show: Callable[..., None]) -> None:
     show(f"\n{'=' * 100}\nAnswer {place} of {total}\n\nQuestion: {row['question']}\nReports:  {', '.join(row['reports'])}\n\n"
          f"Qwen's answer:\n{_wrap(row['text'])}\n")
-    if row["refused_by"] and row.get("marks", {}).get("refusal") != "no":
+    if is_refusal_in_doubt(row) and row.get("marks", {}).get("refusal") != "no":
         return
     cited = [source for source in row["sources"] if source["number"] in row["checks"]["cited"]]
     if not cited:

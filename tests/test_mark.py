@@ -2,9 +2,9 @@ import json
 
 import pytest
 
-from evals.answers import summary
 from evals.mark import mark
 from evals.questions import Expected, Question
+from evals.scores import summary
 from rag.answer import REFUSAL
 from tests.test_answers import line, row
 
@@ -96,6 +96,16 @@ def test_a_reply_that_is_no_refusal_is_marked_like_any_answer(file):
     assert marks == {"a": {"refusal": "no", "supported": "yes", "correct": "yes"}, "b": {"supported": "yes", "correct": "yes"}}
     assert "First passage for a" in person.shown
     assert line(summary(json.loads(results.read_text())["answers"]), "Correct answers").startswith("2/2")
+
+
+def test_an_answer_that_also_says_the_reports_do_not_say_is_checked(file):
+    text = "It used 76% renewable energy, but not how much in total. The reports don't say."
+    person, marks = go(file(answered("moon", kind="unanswerable", text=text)), "y")
+    assert marks == {"moon": {"refusal": "yes"}}
+    rows = [row("moon", "unanswerable", text=text)]
+    assert "moon: It used 76%" in summary(rows) and line(summary(rows), "Correct refusals").startswith("0/1")
+    rows[0]["marks"] = {"refusal": "yes"}
+    assert line(summary(rows), "Correct refusals").startswith("1/1")
 
 
 def test_partly_is_not_an_answer_to_whether_it_is_a_refusal(file):

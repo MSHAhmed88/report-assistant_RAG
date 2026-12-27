@@ -2,8 +2,9 @@ import json
 
 import pytest
 
-from evals.answers import RUN_AGAIN, load_cases, run, summary, try_injections
+from evals.answers import RUN_AGAIN, load_cases, run, try_injections
 from evals.questions import Expected, Question
+from evals.scores import summary
 from rag.answer import REFUSAL, Assistant
 from rag.index import ReportIndex
 from shared.llm_client import LLMClient

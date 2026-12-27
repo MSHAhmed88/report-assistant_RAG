@@ -307,6 +307,90 @@ def test_one_missing_result_is_noticed(results):
         copy_run(client, results, QUESTIONS, wait=0.05, pause=0.01)
 
 
+# ---------- answers ----------
+
+def reply(id, kind, **what):
+    row = {"id": id, "kind": kind, "text": "It fell [1].", "reply": "It fell [1], [9].", "refused_by": None, "unfinished": None,
+           "had_answer": True, "cites_page": True, "checks": {"cited": [1], "not_given": [9], "figures_not_found": []},
+           "sources": [{"number": 1, "name": "Acme 2024, page 4", "text": "Debt fell."}],
+           "seconds": {"search": 1.0, "first_word": 20.5, "total": 24.0}}
+    return {**row, **what}
+
+
+REFUSED = {"text": "The reports don't say.", "reply": "The reports do not say.", "refused_by": "qwen", "cites_page": None,
+           "checks": {"cited": [], "not_given": [], "figures_not_found": []}}
+
+
+@pytest.fixture
+def replies(tmp_path):
+    file = tmp_path / "answers-1.json"
+
+    def write(marks=({}, {}, {})):
+        rows = [reply("staff", "single"), reply("growth", "comparison", **REFUSED), reply("moon", "unanswerable", **REFUSED)]
+        for row, given in zip(rows, marks):
+            row.update({"marks": given} if given else {})
+        settings = {"model": "bge", "instructions": "long " * 100}
+        file.write_text(json.dumps({"time": "2026-12-27T22:00:00", "settings": settings, "answers": rows}))
+        return file
+    return write
+
+
+def test_answers_are_copied_as_one_experiment(replies):
+    client = FakeLangfuse()
+    assert set(copy_run(client, replies(), QUESTIONS, label="Final")) == {"answers"}
+    [experiment] = client.experiments
+    assert (experiment.name, experiment.run_name) == ("Answers", "Final (2026-12-27 22:00:00): answers")
+    rows = {r.item.id: r for r in experiment.results}
+    assert rows["staff"].output == {"answer": "It fell [1].", "qwen_wrote": "It fell [1], [9].", "passages": ["[1] Acme 2024, page 4: Debt fell."]}
+    scores = lambda id: {s.name: s.value for s in rows[id].evaluations}
+    assert scores("staff") == {"wrong refusal": 0, "cites an agreed page": 1, "citations not given": 1, "figures not found": 0,
+                               "first word (s)": 20.5, "seconds": 24.0}
+    assert scores("growth")["wrong refusal"] == 1 and scores("moon")["correct refusal"] == 1
+    assert experiment.totals == {"correct refusals": 1, "wrong refusals": 1, "citations not given": 1}
+
+
+def test_text_too_long_for_a_setting_is_left_out(replies):
+    client = FakeLangfuse()
+    copy_run(client, replies(), QUESTIONS)
+    assert client.experiments[0].metadata.keys() == {"model", "method", "results_file"}
+
+
+def test_marks_added_later_are_sent_as_a_second_experiment(replies):
+    client = FakeLangfuse()
+    copy_run(client, replies(), QUESTIONS)
+    marked = replies([{"supported": "yes", "correct": "partly"}, {}, {}])
+    assert set(copy_run(client, marked, QUESTIONS)) == {"answers", "marked answers"} and len(client.experiments) == 2
+    [staff] = [r for r in client.experiments[1].results if r.item.id == "staff"]
+    scores = {s.name: s.value for s in staff.evaluations}
+    assert (scores["passage supports it"], scores["correct"]) == (1, 0)
+    assert client.experiments[1].totals["passage supports it"] == 1 and client.experiments[1].totals["correct"] == 0
+
+
+def test_a_reply_that_a_person_calls_an_answer_is_not_sent_as_a_refusal(replies):
+    client = FakeLangfuse()
+    marks = {"supported": "yes", "correct": "yes"}
+    copy_run(client, replies([marks, {**marks, "refusal": "no"}, {}]), QUESTIONS)
+    assert client.experiments[0].totals["wrong refusals"] == 0 and client.experiments[0].totals["correct"] == 2
+
+
+def test_half_marked_answers_are_not_sent(replies):
+    client = FakeLangfuse()
+    with pytest.raises(ValueError, match="Finish marking"):
+        copy_run(client, replies([{"supported": "yes"}, {}, {}]), QUESTIONS)
+    assert not client.experiments
+
+
+def test_an_answer_that_never_got_a_first_word_still_has_scores(replies):
+    file = replies()
+    saved = json.loads(file.read_text())
+    saved["answers"][2]["seconds"]["first_word"] = None
+    file.write_text(json.dumps(saved))
+    client = FakeLangfuse()
+    copy_run(client, file, QUESTIONS)
+    [moon] = [r for r in client.experiments[0].results if r.item.id == "moon"]
+    assert "first word (s)" not in {s.name for s in moon.evaluations}
+
+
 def test_a_result_for_an_unknown_question_is_an_error(results):
     with pytest.raises(ValueError, match="growth"):
         copy_run(FakeLangfuse(), results, [q for q in QUESTIONS if q.id != "growth"])

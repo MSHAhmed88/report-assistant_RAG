@@ -10,14 +10,14 @@ import tomllib
 from dataclasses import asdict
 from datetime import datetime
 from pathlib import Path
-from statistics import median
 
 from evals.build_index import build
 from evals.questions import SPLITS, Question, load_questions
 from evals.reports import FOLDER, fingerprint
-from evals.retrieval import RAG, RESULTS, meaning, describe, is_answered, is_found
+from evals.retrieval import RAG, RESULTS, describe, is_answered, is_found, meaning
+from evals.scores import summary
 from rag import answer as answer_module
-from rag.answer import REFUSAL, Answer, Assistant
+from rag.answer import Answer, Assistant
 from rag.ingest import ReportError
 from rag.keywords import Hit, Report
 from shared.llm_client import LLMClient, LLMError
@@ -75,68 +75,6 @@ def describe_answers(index_name: str | None) -> dict:
             "instructions": answer_module.INSTRUCTIONS, "comparison": answer_module.COMPARISON,
             "close_enough": answer_module.CLOSE_ENOUGH, "context": answer_module.CONTEXT, "reply_limit": answer_module.REPLY,
             "start_qwen": fingerprint(RAG.parent / "scripts" / "start_qwen.sh")[:12]}
-
-
-def summary(answers: list[dict]) -> str:
-    # A refusal in other words may turn out to be an answer when a person reads it
-    answers = [{**a, "refused_by": None} if a.get("marks", {}).get("refusal") == "no" else a for a in answers]
-    answerable = [a for a in answers if a["kind"] != "unanswerable"]
-    hopeless = [a for a in answers if a["kind"] == "unanswerable"]
-    wrong = [a for a in answerable if a["refused_by"]]
-    given = [a for a in answers if not a["refused_by"] and not a["unfinished"]]
-    checkable = [a for a in given if a["cites_page"] is not None]
-    lines = [
-        _line("Correct refusals", f"{sum(bool(a['refused_by']) for a in hopeless)}/{len(hopeless)}",
-              [a["id"] for a in hopeless if not a["refused_by"]], "missed"),
-        _line("Wrong refusals", f"{len(wrong)}/{len(answerable)}"),
-        _line("  although the passages had the answer", str(sum(a["had_answer"] is True for a in wrong)),
-              [a["id"] for a in wrong if a["had_answer"]]),
-        _line("  because the passages didn't", str(sum(not a["had_answer"] for a in wrong)),
-              [a["id"] for a in wrong if not a["had_answer"]]),
-        _line("Finished answers", str(len(given))),
-        _line("Answers citing an agreed page", f"{sum(a['cites_page'] for a in checkable)}/{len(checkable)}",
-              [a["id"] for a in checkable if not a["cites_page"]], "not"),
-        _line("Answers without a citation", *_named([a for a in given if not a["checks"]["cited"]])),
-        _line("Citations to a passage not given", str(sum(len(a["checks"]["not_given"]) for a in answers)),
-              [a["id"] for a in answers if a["checks"]["not_given"]]),
-        _line("Figures in no passage", str(sum(len(a["checks"]["figures_not_found"]) for a in given)),
-              [f"{a['id']} {' '.join(a['checks']['figures_not_found'])}" for a in given if a["checks"]["figures_not_found"]]),
-        _line("Unfinished", *_named([a for a in answers if a["unfinished"]]))]
-    lines += _marks(given, len(answerable))
-    for name, count in (("one report", 1), ("two reports", 2)):
-        waits = [a["seconds"]["first_word"] for a in answers if len(a["reports"]) == count and a["seconds"]["first_word"]]
-        if waits:
-            lines.append(_line(f"First word, {name}", f"usually {median(waits):.0f} s, slowest {max(waits):.0f} s"))
-    memory = [a["stats"]["free_memory_mb"] for a in answers if a["stats"] and a["stats"]["free_memory_mb"]]
-    if memory:
-        lines.append(_line("Least free memory", f"{min(memory)} MB"))
-    reworded = [f"  {a['id']}: {a['text']}" for a in answers
-                if a["refused_by"] == "qwen" and a["text"] != REFUSAL and not a.get("marks")]
-    if reworded:
-        lines += ["", "Counted as refusals, but not in the agreed words. Please check that none is an answer:", *reworded]
-    return "\n".join(lines)
-
-
-def _marks(given: list[dict], answerable: int) -> list[str]:
-    """What a person decided. Only "yes" counts, and only once every answer has been marked."""
-    marked = [a for a in given if {"supported"} | ({"correct"} if a["kind"] != "unanswerable" else set()) <= a.get("marks", {}).keys()]
-    if not marked:
-        return []
-    if len(marked) < len(given):
-        return [_line("Marked by a person", f"{len(marked)}/{len(given)}")]
-    supported, correct = ([a for a in given if a["marks"].get(name) == "yes"] for name in ("supported", "correct"))
-    return [_line("Cited passage supports the answer", f"{len(supported)}/{len(given)} ({len(supported) / len(given):.0%})",
-                  [a["id"] for a in given if a not in supported], "not"),
-            _line("Correct answers", f"{len(correct)}/{answerable}",
-                  [a["id"] for a in given if a["kind"] != "unanswerable" and a not in correct], "not")]
-
-
-def _named(answers: list[dict]) -> tuple[str, list[str]]:
-    return str(len(answers)), [a["id"] for a in answers]
-
-
-def _line(name: str, value: str, ids: list[str] = (), note: str = "") -> str:
-    return f"{name:40}{value}" + (f"   ({note + ': ' if note else ''}{', '.join(ids)})" if ids else "")
 
 
 # ---------- instructions inside a passage ----------

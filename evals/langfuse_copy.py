@@ -1,8 +1,9 @@
-"""Copies a saved run to Langfuse, where versions of the search can be compared side by side.
+"""Copies a saved run of the search or of the answers to Langfuse, where versions can be compared side by side.
 
 The file saved on this PC stays the record: nothing is searched again, and a run succeeds without Langfuse.
 Langfuse's client doesn't say when results are lost on the way, so they are read back before a copy is called done.
-What is sent is the questions, the agreed pages and short quotes, and which pages were found, but no passages.
+What is sent is the questions, the agreed pages and short quotes, and which pages were found. A run of answers also sends
+what Qwen wrote, the passages it was given, and the marks a person gave.
 
 Copy an earlier run with: python -m evals.langfuse_copy evals/results/FILE.json --label "First version"
 """
@@ -22,6 +23,7 @@ from langfuse import Evaluation, Langfuse
 
 from evals.questions import Question, load_questions
 from evals.reports import FOLDER
+from evals.scores import is_marked, was_answered, was_refused
 from rag.traces import connect
 
 DATASET = "report-assistant-v1"
@@ -67,15 +69,16 @@ def copy_run(client: Langfuse, results: Path, questions: list[Question], label: 
              wait: float = 45, pause: float = 2) -> dict[str, str | None]:
     """Copy each method of a saved run as one experiment. Returns the link to each, once everything has arrived."""
     saved = json.loads(results.read_text(encoding="utf-8"))
-    answers = {}
-    for answer in saved["answers"]:
+    replies = any("reply" in answer for answer in saved["answers"])
+    answers = _one_group(saved["answers"]) if replies else {}
+    for answer in saved["answers"] if not replies else []:
         answers.setdefault(answer["method"], {})[answer["id"]] = answer
     asked = {id for method in answers.values() for id in method}
     unknown = asked - {q.id for q in questions}
     if unknown:
         raise ValueError(f"these questions are no longer in retrieval.toml: {', '.join(sorted(unknown))}")
 
-    if any(result not in row for method in answers.values() for row in method.values() for result in RESULTS):
+    if not replies and any(result not in row for method in answers.values() for row in method.values() for result in RESULTS):
         raise ValueError("this run was saved before 'found' and 'answered' were both measured, so it can't be compared")
 
     # Langfuse would add the same results a second time, so the methods already copied are noted beside the file.
@@ -84,8 +87,9 @@ def copy_run(client: Langfuse, results: Path, questions: list[Question], label: 
     items = _save_questions(client, [q for q in questions if q.id in asked])
     when = saved["time"].replace("T", " ")
     name = f"{label} ({when})" if label else when
-    ending = ", every report searched" if saved["settings"]["all_reports"] else ""
+    ending = ", every report searched" if saved["settings"].get("all_reports") else ""
     details = {key: value if isinstance(value, str) else json.dumps(value) for key, value in saved["settings"].items()}
+    details = {key: value for key, value in details.items() if len(value) <= 200}  # Langfuse drops longer ones
     start = datetime.now(UTC) - timedelta(minutes=5)  # in case the two clocks differ
     for method, rows in answers.items():
         if method in links:
@@ -93,7 +97,7 @@ def copy_run(client: Langfuse, results: Path, questions: list[Question], label: 
             continue
         experiment = uuid4().hex  # Langfuse would otherwise merge two runs that have the same name
         result = client.run_experiment(
-            name=f"Search: {method}", run_name=f"{name}: {method}{ending}",
+            name="Answers" if replies else f"Search: {method}", run_name=f"{name}: {method}{ending}",
             description="Results saved on the PC and copied here. The time is in the score called seconds.",
             data=[items[id] for id in rows], task=_replay(rows), evaluators=[_scores(rows)], run_evaluators=[_totals(rows)],
             max_concurrency=1, metadata={**details, "method": method, "results_file": results.name}, experiment_id=experiment)
@@ -158,13 +162,53 @@ def _save_questions(client: Langfuse, questions: list[Question]) -> dict:
     return there
 
 
+def _one_group(answers: list[dict]) -> dict[str, dict]:
+    """Marks added after a copy make a second experiment, because Langfuse can't change the first."""
+    marked = any(answer.get("marks") for answer in answers)
+    if marked and not all(is_marked(answer) for answer in answers):
+        raise ValueError("some answers have no marks yet. Finish marking first")
+    return {"marked answers" if marked else "answers": {answer["id"]: answer for answer in answers}}
+
+
 def _replay(rows: dict[str, dict]) -> Callable:
-    return lambda *, item, **_: rows[item.id]["hits"]
+    def replay(*, item, **_):
+        row = rows[item.id]
+        if "reply" not in row:
+            return row["hits"]
+        return {"answer": row["text"], "qwen_wrote": row["reply"],
+                "passages": [f"[{s['number']}] {s['name']}: {s['text']}" for s in row["sources"]]}
+    return replay
+
+
+def _answer_scores(row: dict) -> dict[str, float]:
+    """Yes is 1 and no is 0. A mark of "partly" is 0, because only a full yes counts."""
+    scores = {"correct refusal" if row["kind"] == "unanswerable" else "wrong refusal": int(was_refused(row))}
+    if was_answered(row):
+        if row["cites_page"] is not None:
+            scores["cites an agreed page"] = int(row["cites_page"])
+        scores["figures not found"] = len(row["checks"]["figures_not_found"])
+        for name, mark in (("passage supports it", "supported"), ("correct", "correct")):
+            if mark in row.get("marks", {}):
+                scores[name] = int(row["marks"][mark] == "yes")
+    scores["citations not given"] = len(row["checks"]["not_given"])
+    if row["seconds"]["first_word"]:
+        scores["first word (s)"] = row["seconds"]["first_word"]
+    return {**scores, "seconds": row["seconds"]["total"]}
+
+
+def _answer_totals(rows: dict[str, dict]) -> dict[str, float]:
+    scores = [_answer_scores(row) for row in rows.values()]
+    totals = {"correct refusals": "correct refusal", "wrong refusals": "wrong refusal", "citations not given": "citations not given"}
+    if any(row.get("marks") for row in rows.values()):
+        totals |= {"passage supports it": "passage supports it", "correct": "correct"}
+    return {total: sum(score.get(name, 0) for score in scores) for total, name in totals.items()}
 
 
 def _scores(rows: dict[str, dict]) -> Callable:
     def scores(*, metadata, **_):
         row = rows[metadata["id"]]
+        if "reply" in row:
+            return [Evaluation(name=name, value=value) for name, value in _answer_scores(row).items()]
         return [Evaluation(name=name, value=int(row[name])) for name in RESULTS if row[name] is not None] + [
             Evaluation(name="seconds", value=row["seconds"])]
     return scores
@@ -172,6 +216,8 @@ def _scores(rows: dict[str, dict]) -> Callable:
 
 def _totals(rows: dict[str, dict]) -> Callable:
     """The same totals as the table printed on this PC."""
+    if any("reply" in row for row in rows.values()):
+        return lambda **_: [Evaluation(name=name, value=value) for name, value in _answer_totals(rows).items()]
     return lambda **_: [
         Evaluation(name=f"{kind}: {name}", value=sum(row[name] is True for row in rows.values() if row["kind"] == kind))
         for name in RESULTS for kind in ("single", "comparison")]
