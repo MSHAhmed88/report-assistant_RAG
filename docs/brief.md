@@ -164,7 +164,3 @@ These targets are estimates and haven't been tested. If one is missed, the repor
 - Making choices from evidence and explaining the trade-offs
 - Working within tight hardware limits
 - Reporting weaknesses honestly
-
-## 11. Next step
-
-**F01:** choose the reports. Pick companies in a field you'd like to work in, because you'll need to judge the answers and talk about them in interviews.
