@@ -1,4 +1,6 @@
 import pytest
+from pypdf import PageObject, PdfReader, PdfWriter
+from pypdf.generic import NameObject
 
 from rag.ingest import Page, ReportError, read_pages, split_pages
 from tests.pdfs import make_pdf
@@ -84,5 +86,105 @@ def test_blank_pages_give_no_passages():
     assert split_pages([Page(1, None, "  \n ")], words) == []
 
 
-def test_one_enormous_word_is_split():
-    assert all(len(p.text) <= 50 for p in split_pages([Page(1, None, "." * 400)], len, limit=50, overlap=10))
+def test_one_enormous_word_is_split_without_losing_any_of_it():
+    word = "".join(chr(97 + i % 26) for i in range(400))
+    pieces = [p.text for p in split_pages([Page(1, None, word)], len, limit=50, overlap=0)]
+    assert all(len(piece) <= 50 for piece in pieces) and "".join(pieces).replace(" ", "") == word
+
+
+def test_no_more_than_the_overlap_is_repeated():
+    text = " ".join(f"Sentence number {i}." for i in range(40))
+    passages = split_pages([Page(1, None, text)], words, limit=30, overlap=10)
+    for before, after in zip(passages, passages[1:]):
+        repeated = [s for s in after.text.split(". ") if s.rstrip(".") in before.text]
+        assert words(" ".join(repeated)) <= 10
+
+
+def test_passages_end_where_sentences_end():
+    text = " ".join(f"This is sentence number {i} of the page." for i in range(40))
+    assert all(p.text.endswith("page.") for p in split_pages([Page(1, None, text)], words, limit=30, overlap=10))
+
+
+def test_the_usual_limit_is_250():
+    assert max(words(p.text) for p in split_pages([Page(1, None, "One two three four five. " * 200)], words)) == 250
+
+
+def edited(pdf, change):
+    """Rewrite a PDF after changing it with pypdf."""
+    writer = PdfWriter(clone_from=pdf)
+    change(writer)
+    writer.write(pdf)
+    return pdf
+
+
+def break_page(writer, number):
+    """Damage one page, as a faulty PDF maker might."""
+    writer.pages[number - 1]["/Contents"].get_object()[NameObject("/Filter")] = NameObject("/NoSuchFilter")
+
+
+def test_printed_page_numbers_are_read(tmp_path):
+    pdf = edited(make_pdf(tmp_path / "a.pdf", [LONG_A, LONG_A, LONG_B]), lambda w: (
+        w.set_page_label(0, 1, style="/r"), w.set_page_label(2, 2, style="/D")))
+    assert [p.label for p in read_pages(pdf)] == ["i", "ii", "1"]
+
+
+def test_printed_page_numbers_are_not_invented(tmp_path):
+    pdf = make_pdf(tmp_path / "a.pdf", [LONG_A, LONG_B])
+    assert "/PageLabels" not in PdfReader(pdf).trailer["/Root"]
+    assert [p.label for p in read_pages(pdf)] == [None, None]
+
+
+def test_broken_page_labels_do_not_refuse_a_report(tmp_path):
+    pdf = edited(make_pdf(tmp_path / "a.pdf", [LONG_A]),
+                 lambda w: w.root_object.update({NameObject("/PageLabels"): NameObject("/Nonsense")}))
+    assert [p.label for p in read_pages(pdf)] == [None]
+
+
+def test_one_damaged_page_is_skipped(tmp_path, caplog):
+    pdf = edited(make_pdf(tmp_path / "a.pdf", [LONG_A, LONG_A, LONG_B]), lambda w: break_page(w, 2))
+    pages = read_pages(pdf)
+    assert [p.number for p in pages] == [1, 2, 3] and pages[1].text == "" and "Beta" in pages[2].text
+    assert "page 2" in caplog.text
+
+
+def test_mostly_damaged_report_is_refused(tmp_path):
+    pdf = edited(make_pdf(tmp_path / "a.pdf", [LONG_A, LONG_A, LONG_B]), lambda w: (break_page(w, 1), break_page(w, 2)))
+    with pytest.raises(ReportError, match="could not be read"):
+        read_pages(pdf)
+
+
+def test_report_with_no_pages_is_refused(tmp_path):
+    PdfWriter().write(tmp_path / "a.pdf")
+    with pytest.raises(ReportError, match="no pages"):
+        read_pages(tmp_path / "a.pdf")
+
+
+@pytest.mark.parametrize("texts, accepted", [
+    (["x" * 110, ""], True),               # exactly half are pictures
+    (["x" * 110, "x" * 80, "x" * 80], False),  # more than half
+])
+def test_how_many_picture_pages_are_too_many(tmp_path, texts, accepted):
+    pdf = make_pdf(tmp_path / "a.pdf", texts)
+    if accepted:
+        assert len(read_pages(pdf)) == 2
+    else:
+        with pytest.raises(ReportError, match="pictures"):
+            read_pages(pdf)
+
+
+def test_characters_that_break_searching_are_replaced(tmp_path, monkeypatch):
+    # Some fonts store "fi" as one character, and faulty ones give characters that can't be saved.
+    monkeypatch.setattr(PageObject, "extract_text", lambda self: LONG_A + "pro\ufb01t e\ufb00ect o\ufb03ce 5\u00b2 \ud800 \x00.")
+    text = read_pages(make_pdf(tmp_path / "a.pdf", [LONG_A]))[0].text
+    assert "profit effect office 5\u00b2" in text
+    assert "\x00" not in text and text.encode("utf-8")
+
+
+def test_missing_file_is_not_called_damaged(tmp_path):
+    with pytest.raises(FileNotFoundError):
+        read_pages(tmp_path / "missing.pdf")
+
+
+def test_hyphenated_words_split_across_lines_are_rejoined(tmp_path, monkeypatch):
+    monkeypatch.setattr(PageObject, "extract_text", lambda self: LONG_A + "long-\nterm debt -\nnet")
+    assert "long-term debt -\nnet" in read_pages(make_pdf(tmp_path / "a.pdf", [LONG_A]))[0].text
