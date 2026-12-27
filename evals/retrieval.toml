@@ -1,4 +1,4 @@
-# The 62 questions used to test the search. They were agreed before the search was built.
+# The 62 questions used to test the search. They were agreed on 27 December 2026, before the search was built.
 # test: used for the published scores. Change one only to correct a mistake, and say so in the commit message.
 # practice: used while building, so that the search is never adjusted to suit the test questions.
 # pages: PDF page numbers, counted from 1. Each page listed holds the full answer, so finding any one of them counts.
