@@ -2,7 +2,7 @@ import json
 
 import pytest
 
-from evals.mark import mark
+from evals.mark import main, mark
 from evals.questions import Expected, Question
 from evals.scores import summary
 from rag.answer import REFUSAL
@@ -76,13 +76,41 @@ def test_what_code_can_judge_is_not_asked(file):
 
 
 def test_an_answer_without_a_citation_is_not_supported(file):
-    person, marks = go(file(answered("a", cited=())), "y")
-    assert marks == {"a": {"supported": "no", "correct": "yes"}} and "cites nothing" in person.shown
+    person, marks = go(file(answered("a", cited=())), "n", "y")
+    assert marks == {"a": {"refusal": "no", "supported": "no", "correct": "yes"}} and "cites nothing" in person.shown
+
+
+def test_a_run_that_is_not_finished_cannot_be_marked(file):
+    """The run would write over the marks, or the marks over the answers that came later."""
+    results = file(answered("a"))
+    saved = json.loads(results.read_text())
+    results.write_text(json.dumps({**saved, "settings": {"split": "test"}}))
+    with pytest.raises(SystemExit, match="4 questions"):
+        go(results)
+
+
+def test_scores_stay_hidden_until_every_mark_is_given(file, monkeypatch, capsys):
+    results = file(answered("a"), answered("b", figures=("40%",)))
+    keys = iter(["y", "q", "y", "y", "y"])
+    monkeypatch.setattr("builtins.input", lambda prompt: next(keys))
+    monkeypatch.setattr("evals.mark.load_questions", lambda: QUESTIONS)
+    monkeypatch.setattr("sys.argv", ["mark", str(results)])
+    main()
+    printed = capsys.readouterr().out
+    assert "0 of 2 answers are fully marked" in printed and "agreed page" not in printed and "40%" not in printed
+    main()
+    assert "Correct answers" in capsys.readouterr().out
+
+
+def test_the_link_to_the_page_is_shown_with_the_agreed_answer(file):
+    person = Person("y", "y")
+    mark(file(answered("a")), QUESTIONS, person.ask, person.show, {"acme": "https://acme.test/report.pdf"})
+    assert "https://acme.test/report.pdf#page=4" in person.shown
 
 
 def test_an_answer_to_a_hopeless_question_is_only_asked_about_its_support(file):
-    _, marks = go(file(answered("moon", kind="unanswerable")), "n")
-    assert marks == {"moon": {"supported": "no"}}
+    _, marks = go(file(answered("moon", kind="unanswerable")), "n", "n")
+    assert marks == {"moon": {"refusal": "no", "supported": "no"}}
 
 
 def test_a_refusal_in_other_words_is_checked(file):
@@ -154,7 +182,7 @@ def test_only_yes_counts_towards_the_targets():
     assert line(summary(rows), "Marked by a person").startswith("2/3")
     rows[2]["marks"] = {"supported": "no", "correct": "no"}
     text = summary(rows)
-    assert line(text, "Cited passage supports the answer").startswith("2/3 (67%)")
+    assert line(text, "Cited passage supports the answer").startswith("2/3 (66.7%)")
     assert line(text, "Correct answers").startswith("1/4")
 
 

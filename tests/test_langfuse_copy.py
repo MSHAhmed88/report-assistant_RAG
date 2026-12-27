@@ -373,6 +373,24 @@ def test_a_reply_that_a_person_calls_an_answer_is_not_sent_as_a_refusal(replies)
     assert client.experiments[0].totals["wrong refusals"] == 0 and client.experiments[0].totals["correct"] == 2
 
 
+def test_a_run_that_is_not_finished_is_not_sent(replies):
+    file = replies()
+    saved = json.loads(file.read_text())
+    file.write_text(json.dumps({**saved, "settings": {"split": "test"}, "answers": saved["answers"][:2]}))
+    client = FakeLangfuse()
+    with pytest.raises(ValueError, match="1 question"):
+        copy_run(client, file, QUESTIONS)
+    assert not client.experiments
+
+
+def test_changed_marks_are_not_passed_over_in_silence(replies, capsys):
+    client = FakeLangfuse()
+    marks = {"supported": "yes", "correct": "yes"}
+    copy_run(client, replies([marks, {}, {}]), QUESTIONS)
+    copy_run(client, replies([{**marks, "correct": "no"}, {}, {}]), QUESTIONS)
+    assert "marks have changed since" in capsys.readouterr().out and len(client.experiments) == 1
+
+
 def test_half_marked_answers_are_not_sent(replies):
     client = FakeLangfuse()
     with pytest.raises(ValueError, match="Finish marking"):

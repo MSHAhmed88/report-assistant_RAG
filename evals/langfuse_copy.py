@@ -8,6 +8,7 @@ what Qwen wrote, the passages it was given, and the marks a person gave.
 Copy an earlier run with: python -m evals.langfuse_copy evals/results/FILE.json --label "First version"
 """
 import argparse
+import hashlib
 import json
 import math
 import shlex
@@ -23,7 +24,7 @@ from langfuse import Evaluation, Langfuse
 
 from evals.questions import Question, load_questions
 from evals.reports import FOLDER
-from evals.scores import is_marked, was_answered, was_refused
+from evals.scores import is_marked, still_to_ask, was_answered, was_refused
 from rag.traces import connect
 
 DATASET = "report-assistant-v1"
@@ -70,6 +71,9 @@ def copy_run(client: Langfuse, results: Path, questions: list[Question], label: 
     """Copy each method of a saved run as one experiment. Returns the link to each, once everything has arrived."""
     saved = json.loads(results.read_text(encoding="utf-8"))
     replies = any("reply" in answer for answer in saved["answers"])
+    waiting = replies and still_to_ask(saved, [q.id for q in questions if q.split == saved["settings"].get("split")])
+    if waiting:
+        raise ValueError(f"the run isn't finished: {waiting} not been asked")
     answers = _one_group(saved["answers"]) if replies else {}
     for answer in saved["answers"] if not replies else []:
         answers.setdefault(answer["method"], {})[answer["id"]] = answer
@@ -94,6 +98,8 @@ def copy_run(client: Langfuse, results: Path, questions: list[Question], label: 
     for method, rows in answers.items():
         if method in links:
             print(f"{method} is already in Langfuse, so it was not sent again.")
+            if links.get(f"{method}: marks", _marks_of(rows)) != _marks_of(rows):
+                print(f"Its marks have changed since. To send them, delete that experiment in Langfuse and {note}, then copy again.")
             continue
         experiment = uuid4().hex  # Langfuse would otherwise merge two runs that have the same name
         result = client.run_experiment(
@@ -107,8 +113,14 @@ def copy_run(client: Langfuse, results: Path, questions: list[Question], label: 
                 raise RuntimeError(f"{problem} for {method}. Part of it may be there: delete that experiment, then try again")
             time.sleep(pause)
         links[method] = result.experiment_url
+        if replies:
+            links[f"{method}: marks"] = _marks_of(rows)
         note.write_text(json.dumps(links, indent=1), encoding="utf-8")
-    return links
+    return {method: links[method] for method in links if method in answers or not method.endswith(": marks")}
+
+
+def _marks_of(rows: dict[str, dict]) -> str:
+    return hashlib.sha256(json.dumps({id: row.get("marks") for id, row in rows.items()}, sort_keys=True).encode()).hexdigest()[:12]
 
 
 def _missing(client: Langfuse, experiment: str, rows: dict[str, dict], start: datetime) -> str | None:

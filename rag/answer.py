@@ -31,7 +31,7 @@ SAMPLING = Sampling(temperature=0, top_p=1, top_k=0)  # always the likeliest wor
 REFUSAL = "The reports don't say."
 NAME_A_TOPIC = "Please name one topic to compare, such as cyber risk or staff numbers."
 # Chosen in three rounds on the practice questions, never on the test questions. Small changes to the wording matter:
-# adding that "the passages may use other words than the question" took the wrong answers from 1 to 5.
+# adding that "the passages may use other words than the question" took the wrong or partly wrong answers from 2 to 5.
 INSTRUCTIONS = f"""\
 You answer questions about company annual reports, using only the numbered passages you are given.
 - After each fact, give the number of the passage it came from, like this: [1].

@@ -5,12 +5,17 @@ from rag.answer import NOT_SAID, REFUSAL
 
 
 def is_refusal_in_doubt(answer: dict) -> bool:
-    """A refusal in other words may be an answer, and an answer may end by saying that the reports don't say."""
+    """Whether a person must say if this is a refusal, because code can't be sure to recognise every wording.
+
+    That is any reply in other words, any that also says something else, any without a citation, and any reply to a
+    question that the reports can't answer.
+    """
     if answer["unfinished"]:
         return False
     if answer["refused_by"]:
         return answer["refused_by"] == "qwen" and answer["text"] != REFUSAL
-    return bool(NOT_SAID.search(answer["text"].replace("’", "'")))
+    return (answer["kind"] == "unanswerable" or not answer["checks"]["cited"]
+            or bool(NOT_SAID.search(answer["text"].replace("’", "'"))))
 
 
 def was_refused(answer: dict) -> bool:
@@ -32,6 +37,12 @@ def is_marked(answer: dict) -> bool:
     return {"supported"} | ({"correct"} if answer["kind"] != "unanswerable" else set()) <= answer.get("marks", {}).keys()
 
 
+def still_to_ask(saved: dict, ids: list[str]) -> str | None:
+    """How many questions a run has not reached yet, in words. Until then it must not be marked or copied."""
+    missing = len(set(ids) - {answer["id"] for answer in saved["answers"]})
+    return None if not missing else "1 question has" if missing == 1 else f"{missing} questions have"
+
+
 def summary(answers: list[dict]) -> str:
     answerable = [a for a in answers if a["kind"] != "unanswerable"]
     hopeless = [a for a in answers if a["kind"] == "unanswerable"]
@@ -46,6 +57,7 @@ def summary(answers: list[dict]) -> str:
               [a["id"] for a in wrong if a["had_answer"]]),
         _line("  because the passages didn't", str(sum(not a["had_answer"] for a in wrong)),
               [a["id"] for a in wrong if not a["had_answer"]]),
+        _line("  by code, before Qwen was asked", *_named([a for a in wrong if a["refused_by"] in ("search", "topic")])),
         _line("Finished answers", str(len(given))),
         _line("Answers citing an agreed page", f"{sum(a['cites_page'] for a in checkable)}/{len(checkable)}",
               [a["id"] for a in checkable if not a["cites_page"]], "not"),
@@ -59,7 +71,7 @@ def summary(answers: list[dict]) -> str:
     for name, count in (("one report", 1), ("two reports", 2)):
         waits = [a["seconds"]["first_word"] for a in answers if len(a["reports"]) == count and a["seconds"]["first_word"]]
         if waits:
-            lines.append(_line(f"First word, {name}", f"usually {median(waits):.0f} s, slowest {max(waits):.0f} s"))
+            lines.append(_line(f"First word, {name}", f"usually {median(waits):.1f} s, slowest {max(waits):.1f} s"))
     memory = [a["stats"]["free_memory_mb"] for a in answers if a["stats"] and a["stats"]["free_memory_mb"]]
     if memory:
         lines.append(_line("Least free memory", f"{min(memory)} MB"))
@@ -78,7 +90,7 @@ def _marks(given: list[dict], answerable: int) -> list[str]:
     if len(marked) < len(given):
         return [_line("Marked by a person", f"{len(marked)}/{len(given)}")]
     supported, correct = ([a for a in given if a["marks"].get(name) == "yes"] for name in ("supported", "correct"))
-    return [_line("Cited passage supports the answer", f"{len(supported)}/{len(given)} ({len(supported) / len(given):.0%})",
+    return [_line("Cited passage supports the answer", f"{len(supported)}/{len(given)} ({len(supported) / len(given):.1%})",
                   [a["id"] for a in given if a not in supported], "not"),
             _line("Correct answers", f"{len(correct)}/{answerable}",
                   [a["id"] for a in given if a["kind"] != "unanswerable" and a not in correct], "not")]

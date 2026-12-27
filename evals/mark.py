@@ -11,18 +11,24 @@ from collections.abc import Callable
 from pathlib import Path
 
 from evals.questions import Question, load_questions
-from evals.scores import is_refusal_in_doubt, summary
+from evals.reports import load_reports
+from evals.scores import is_marked, is_refusal_in_doubt, still_to_ask, summary
 
 KEYS = {"y": "yes", "p": "partly", "n": "no"}
 PROMPTS = {
     "supported": "Do the passages it cites support what it says?   y = yes, p = partly, n = no",
     "correct": "Does it correctly answer the question?   y = yes, p = partly, n = no",
-    "refusal": "Is this a refusal, which gives no answer?   y = yes, n = no"}
+    "refusal": "Does it leave the question unanswered, and say so?   y = yes, n = no"}
 
 
-def mark(results: Path, questions: list[Question], ask: Callable[[str], str], show: Callable[..., None] = print) -> None:
-    """Ask for each mark that is missing, and save after every one."""
+def mark(results: Path, questions: list[Question], ask: Callable[[str], str], show: Callable[..., None] = print,
+         links: dict[str, str] | None = None) -> None:
+    """Ask for each mark that is missing, and save after every one. links are the addresses of the reports."""
     saved = json.loads(results.read_text(encoding="utf-8"))
+    split = saved["settings"].get("split")
+    waiting = still_to_ask(saved, [question.id for question in questions if question.split == split])
+    if waiting:
+        raise SystemExit(f"This run isn't finished: {waiting} not been asked. Marks and answers would overwrite each other.")
     agreed = {question.id: question for question in questions}
     rows = [row for row in saved["answers"] if _marks_needed(row)]
     random.Random(saved["time"]).shuffle(rows)  # mixed, so that a run of similar questions doesn't sway the marks
@@ -38,7 +44,7 @@ def mark(results: Path, questions: list[Question], ask: Callable[[str], str], sh
             _show_answer(row, place, len(rows), show)
             shown = row["id"]
         if name == "correct":
-            _show_agreed(agreed[row["id"]], show)
+            _show_agreed(agreed[row["id"]], show, links or {})
         key = ask(f"{PROMPTS[name]}   (b = back, q = stop) ").strip().lower()
         if key == "q":
             return
@@ -80,10 +86,12 @@ def _show_answer(row: dict, place: int, total: int, show: Callable[..., None]) -
         show(f"Passage [{source['number']}], {source['name']}:\n{_wrap(source['text'])}\n")
 
 
-def _show_agreed(question: Question, show: Callable[..., None]) -> None:
-    show("\nWhere the answer is:")
+def _show_agreed(question: Question, show: Callable[..., None], links: dict[str, str]) -> None:
+    show("\nWhere the answer is. The quote only marks the place, so open the page if you are in doubt:")
     for expected in question.expected:
         show(f"  {expected.report}, page {' or '.join(map(str, expected.pages))}: \"{expected.quote}\"")
+        if expected.report in links:
+            show(f"  {links[expected.report]}#page={expected.pages[0]}")
     show()
 
 
@@ -102,10 +110,17 @@ def main() -> None:
     parser.add_argument("results", type=Path)
     file = parser.parse_args().results
     try:
-        mark(file, load_questions(), input)
+        mark(file, load_questions(), input, links={report.id: report.url for report in load_reports()})
     except (KeyboardInterrupt, EOFError):
         print()
-    print("\nYour marks are saved.\n\n" + summary(json.loads(file.read_text(encoding="utf-8"))["answers"]))
+    answers = json.loads(file.read_text(encoding="utf-8"))["answers"]
+    rows = [row for row in answers if _marks_needed(row)]
+    done = sum(is_marked(row) for row in rows)
+    print(f"\nYour marks are saved. {done} of {len(rows)} answers are fully marked.")
+    if done == len(rows):  # the scores could sway the marks, so they are not shown before
+        print("\n" + summary(answers))
+    else:
+        print("Run the same command to carry on.")
 
 
 if __name__ == "__main__":

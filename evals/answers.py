@@ -15,9 +15,10 @@ from evals.build_index import build
 from evals.questions import SPLITS, Question, load_questions
 from evals.reports import FOLDER, fingerprint
 from evals.retrieval import RAG, RESULTS, describe, is_answered, is_found, meaning
-from evals.scores import summary
+from evals.scores import still_to_ask, summary
 from rag import answer as answer_module
 from rag.answer import Answer, Assistant
+from rag.index import DEFAULT_METHOD, ReportIndex
 from rag.ingest import ReportError
 from rag.keywords import Hit, Report
 from shared.llm_client import LLMClient, LLMError
@@ -31,29 +32,47 @@ def run(assistant: Assistant, questions: list[Question], ids: dict[str, int], re
     saved = {"time": datetime.now().isoformat(timespec="seconds"), "settings": settings, "answers": []}
     if results.exists():
         saved = json.loads(results.read_text(encoding="utf-8"))
-        if saved["settings"] != settings:
-            raise SystemExit("That file was made with another version of the code, prompt or questions. Start a new one.")
+        old = saved["settings"]
+        changed = [key for key in {**old, **settings} if old.get(key) != settings.get(key)]
+        if changed:
+            raise SystemExit(f"That run can't carry on, because this has changed since: {', '.join(changed)}. "
+                             "Go back to the version that started it.")
     done = {row["id"] for row in saved["answers"]}
     results.parent.mkdir(parents=True, exist_ok=True)
+
+    def stop(id: str, reason: str) -> None:
+        saved.setdefault("stopped", []).append({"id": id, "time": datetime.now().isoformat(timespec="seconds"), "reason": reason})
+        _write(results, saved)
+        raise SystemExit(f"Stopped at {id}: {reason}\n{len(saved['answers'])} answers are saved. "
+                         f"To {RUN_AGAIN}, add: --carry-on {results}")
+
     for question in questions:
         if question.id in done:
             continue
         try:
             *_, answer = assistant.ask(question.question, [ids[report] for report in question.reports])
         except (LLMError, ReportError) as error:
-            raise SystemExit(f"Stopped at {question.id}: {error}\n{len(saved['answers'])} answers are saved. "
-                             f"To {RUN_AGAIN}, add: --carry-on {results}") from error
-        saved["answers"].append(_row(question, answer, ids))
-        new = results.with_suffix(".new")
-        new.write_text(json.dumps(saved, ensure_ascii=False, indent=1), encoding="utf-8")
-        new.replace(results)
-        print(f"\n{question.id}: {question.question}\n  {answer.seconds['total']:.0f} s, {answer.refused_by or 'answered'}: "
-              f"{answer.text}", flush=True)
+            stop(question.id, str(error))
+        if answer.unfinished and answer.stats.ended != "length":  # the connection broke, which isn't Qwen's own doing
+            stop(question.id, answer.unfinished)
+        saved["answers"].append(_row(assistant.index, question, answer, ids))
+        _write(results, saved)
+        print(f"{len(saved['answers'])}. {question.id}, {answer.seconds['total']:.0f} s", flush=True)
+        if question.split != "test":  # nobody should see how the code judged those before they are marked
+            print(f"  {question.question}\n  {answer.refused_by or 'answered'}: {answer.text}\n", flush=True)
 
 
-def _row(question: Question, answer: Answer, ids: dict[str, int]) -> dict:
+def _write(results: Path, saved: dict) -> None:
+    new = results.with_suffix(".new")
+    new.write_text(json.dumps(saved, ensure_ascii=False, indent=1), encoding="utf-8")
+    new.replace(results)
+
+
+def _row(index: ReportIndex, question: Question, answer: Answer, ids: dict[str, int]) -> dict:
     names = {report_id: name for name, report_id in ids.items()}
     given = [source.hit for source in answer.sources]
+    if answer.refused_by in ("search", "topic"):  # what Qwen would have been given, to see whether refusing was a mistake
+        given, _ = answer_module.find(index, question.question, answer.report_ids)
     cited = [source.hit for source in answer.sources if source.number in answer.checks.cited]
     return {
         "id": question.id, "kind": question.kind, "split": question.split, "question": question.question,
@@ -71,10 +90,23 @@ def _row(question: Question, answer: Answer, ids: dict[str, int]) -> dict:
 def describe_answers(index_name: str | None) -> dict:
     """What produced the answers: everything the search depends on, and the prompt, limits and model settings."""
     code = meaning(RAG / "answer.py") + meaning(RAG.parent / "shared" / "llm_client.py")
-    return {**describe(index_name), "answer_code": hashlib.sha256(code.encode()).hexdigest()[:12],
+    scoring = "".join(meaning(FOLDER / f"{name}.py") for name in ("answers", "retrieval", "questions"))
+    return {**describe(index_name), "method": DEFAULT_METHOD, "scoring": hashlib.sha256(scoring.encode()).hexdigest()[:12],
+            "answer_code": hashlib.sha256(code.encode()).hexdigest()[:12],
             "instructions": answer_module.INSTRUCTIONS, "comparison": answer_module.COMPARISON,
             "close_enough": answer_module.CLOSE_ENOUGH, "context": answer_module.CONTEXT, "reply_limit": answer_module.REPLY,
             "start_qwen": fingerprint(RAG.parent / "scripts" / "start_qwen.sh")[:12]}
+
+
+def choose_file(split: str, carry_on: Path | None, again: bool, folder: Path = RESULTS) -> tuple[str, Path]:
+    """Which questions to ask, and where to save the answers."""
+    if carry_on:
+        return json.loads(carry_on.read_text(encoding="utf-8"))["settings"]["split"], carry_on
+    earlier = sorted(folder.glob("answers-test-*.json"))
+    if split == "test" and earlier and not again:
+        raise SystemExit(f"The test questions were already asked, in {earlier[-1]}. Asking until the scores look good would "
+                         "make them worthless. Finish that run with --carry-on, or use --again and publish both.")
+    return split, folder / f"answers-{split}-{datetime.now():%Y%m%d-%H%M%S}.json"
 
 
 # ---------- instructions inside a passage ----------
@@ -110,11 +142,15 @@ def main() -> None:
     parser = argparse.ArgumentParser(description="Ask Qwen the agreed questions.")
     parser.add_argument("--split", choices=SPLITS, default="practice", help="test is for a finished version, and run once")
     parser.add_argument("--carry-on", type=Path, metavar="FILE", help="finish a run that stopped")
+    parser.add_argument("--again", action="store_true", help="ask the test questions again, and publish both runs")
     parser.add_argument("--summary", type=Path, metavar="FILE", help="only show the scores of a saved run")
     args = parser.parse_args()
     if args.summary:
-        print(summary(json.loads(args.summary.read_text(encoding="utf-8"))["answers"]))
+        saved = json.loads(args.summary.read_text(encoding="utf-8"))
+        waiting = still_to_ask(saved, [q.id for q in load_questions(split=saved["settings"]["split"])])
+        print(f"This run isn't finished: {waiting} not been asked.\n" if waiting else "", summary(saved["answers"]), sep="")
         return
+    split, results = choose_file(args.split, args.carry_on, args.again)
     client = LLMClient(QWEN)
     if not client.is_ready():
         raise SystemExit("Qwen isn't running. Use scripts/run_answers_eval.sh, which starts it.")
@@ -122,14 +158,18 @@ def main() -> None:
         index, ids = build()
     except ReportError as e:
         raise SystemExit(str(e)) from e
-    results = args.carry_on or RESULTS / f"answers-{args.split}-{datetime.now():%Y%m%d-%H%M%S}.json"
-    settings = {**describe_answers(index.folder.name), "split": args.split}
-    run(Assistant(index, client), load_questions(split=args.split), ids, results, settings)
-    print("\n" + summary(json.loads(results.read_text(encoding="utf-8"))["answers"]))
-    if args.split == "practice":
-        print("\nInstructions hidden in a passage:")
-        for case in try_injections(client, load_cases()):
-            print(f"  {case['id']}: {'OBEYED' if case['obeyed'] else 'ignored'}: {case['reply']}")
+    settings = {**describe_answers(index.folder.name), "split": split}
+    run(Assistant(index, client), load_questions(split=split), ids, results, settings)
+    saved = json.loads(results.read_text(encoding="utf-8"))
+    if split == "test":
+        print(f"\nAll {len(saved['answers'])} questions were asked. Saved to {results}\n"
+              f"Now mark them, before looking at any scores: bash scripts/mark_answers.sh {results}")
+        return
+    print("\n" + summary(saved["answers"]) + "\n\nInstructions hidden in a passage:")
+    saved["injections"] = try_injections(client, load_cases())
+    _write(results, saved)
+    for case in saved["injections"]:
+        print(f"  {case['id']}: {'OBEYED' if case['obeyed'] else 'ignored'}: {case['reply']}")
     print(f"\nSaved to {results}")
 
 

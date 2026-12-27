@@ -2,7 +2,8 @@ import json
 
 import pytest
 
-from evals.answers import RUN_AGAIN, load_cases, run, try_injections
+from evals import answers
+from evals.answers import RUN_AGAIN, choose_file, describe_answers, load_cases, run, try_injections
 from evals.questions import Expected, Question
 from evals.scores import summary
 from rag.answer import REFUSAL, Assistant
@@ -73,11 +74,76 @@ def test_answers_are_kept_if_qwen_stops(index, ids, tmp_path):
     assert [row["id"] for row in json.loads(file.read_text())["answers"]] == ["debt"]
 
 
-def test_two_versions_are_never_mixed_in_one_file(index, ids, tmp_path):
+@pytest.mark.parametrize("settings", [{"version": 2}, {"version": 1, "extra": 1}])
+def test_two_versions_are_never_mixed_in_one_file(index, ids, tmp_path, settings):
     file = tmp_path / "run.json"
     go(index, ids, [DEBT], file)
-    with pytest.raises(SystemExit, match="another version"):
-        go(index, ids, [DEBT, STAFF], file, settings={"version": 2})
+    with pytest.raises(SystemExit, match="extra" if "extra" in settings else "version") as stopped:
+        go(index, ids, [DEBT, STAFF], file, settings=settings)
+    assert "Start a new" not in str(stopped.value)  # that would ask the test questions twice
+
+
+def test_an_answer_that_broke_off_is_asked_again_and_the_file_says_so(index, ids, tmp_path):
+    file = tmp_path / "run.json"
+    with pytest.raises(SystemExit, match=RUN_AGAIN):
+        go(index, ids, [DEBT, STAFF], file, mode="drop", words=("It", " fell"))
+    saved = json.loads(file.read_text())
+    assert saved["answers"] == [] and saved["stopped"][0]["id"] == "debt" and "ended early" in saved["stopped"][0]["reason"]
+    rows, asked = go(index, ids, [DEBT, STAFF], file)
+    assert [row["id"] for row in rows] == ["debt", "staff"] and asked == 2
+    assert len(json.loads(file.read_text())["stopped"]) == 1
+
+
+def test_an_answer_that_reached_the_limit_is_kept(index, ids, tmp_path):
+    [row], _ = go(index, ids, [DEBT], tmp_path / "run.json", finish="length")
+    assert "longest" in row["unfinished"]
+
+
+def test_having_the_right_page_is_not_having_the_answer(index, ids, tmp_path):
+    question = Question("debt", "single", "practice", "Did debt fall?", ("acme",), (Expected("acme", (1,), "words not there"),))
+    [row], _ = go(index, ids, [question], tmp_path / "run.json")
+    assert row["had_page"] is True and row["had_answer"] is False
+
+
+def test_a_question_refused_by_code_is_judged_by_what_the_search_found(index, ids, tmp_path, monkeypatch):
+    """Otherwise a limit that is too strict would be blamed on the search."""
+    monkeypatch.setattr("rag.answer.CLOSE_ENOUGH", 100)
+    [row], asked = go(index, ids, [DEBT], tmp_path / "run.json")
+    assert row["refused_by"] == "search" and asked == 0
+    assert row["had_page"] is row["had_answer"] is True and row["cites_page"] is False
+
+
+# ---------- which file to use ----------
+
+def saved_run(folder, split):
+    file = folder / f"answers-{split}-1.json"
+    file.write_text(json.dumps({"settings": {"split": split}, "answers": []}))
+    return file
+
+
+def test_a_run_that_carries_on_keeps_its_own_questions(tmp_path):
+    file = saved_run(tmp_path, "test")
+    assert choose_file("practice", file, False, tmp_path) == ("test", file)
+
+
+def test_the_test_questions_are_not_asked_twice_by_accident(tmp_path):
+    assert choose_file("test", None, False, tmp_path)[0] == "test"
+    file = saved_run(tmp_path, "test")
+    with pytest.raises(SystemExit, match=file.name):
+        choose_file("test", None, False, tmp_path)
+    split, new = choose_file("test", None, True, tmp_path)
+    assert split == "test" and new != file
+    assert choose_file("practice", None, False, tmp_path)[0] == "practice"
+
+
+def test_the_settings_change_with_everything_that_changes_a_score(monkeypatch):
+    before = describe_answers("index")
+    assert before["index"] == "index" and before["method"] == "reranked" and len(before["answer_code"]) == 12
+    monkeypatch.setattr(answers, "DEFAULT_METHOD", "keyword")
+    monkeypatch.setattr(answers.answer_module, "INSTRUCTIONS", "Answer.")
+    monkeypatch.setattr(answers, "meaning", lambda file: f"changed {file.name}")
+    after = describe_answers("index")
+    assert all(before[key] != after[key] for key in ("method", "instructions", "answer_code", "scoring"))
 
 
 # ---------- the summary ----------
@@ -105,6 +171,7 @@ def test_refusals_are_counted_and_wrong_ones_split_by_cause():
     assert line(text, "Wrong refusals").startswith("3/4")
     assert line(text, "  although the passages had the answer").startswith("2")
     assert line(text, "  because the passages didn't").startswith("1")
+    assert line(text, "  by code, before Qwen was asked").startswith("1") and "d" in line(text, "  by code, before Qwen was asked")
 
 
 def test_an_unfinished_answer_is_neither_an_answer_nor_a_refusal():
@@ -123,15 +190,18 @@ def test_problems_with_citations_and_figures_are_named():
 
 
 def test_refusals_in_other_words_are_listed_for_a_person_to_check():
-    text = summary([row("a", refused_by="qwen", text="The report does not mention layoffs."), row("b", refused_by="qwen", text=REFUSAL)])
-    assert "a: The report does not mention layoffs." in text and "b: " not in text
+    text = summary([row("a", refused_by="qwen", text="The report does not mention layoffs."), row("b", refused_by="qwen", text=REFUSAL),
+                    row("c", cited=(), text="It is not stated."), row("d", "unanswerable", text="There is no information [1]."), row("e")])
+    for shown in ("a: The report does not mention layoffs.", "c: It is not stated.", "d: There is no information [1]."):
+        assert shown in text
+    assert "b: " not in text and "e: " not in text
 
 
 def test_times_are_split_by_the_number_of_reports_and_the_least_memory_is_shown():
     text = summary([row("a", first=10.0), row("b", first=30.0, memory=512), row("c", first=20.0),
                     row("d", "comparison", first=44.0, reports=("acme", "other")), row("e", refused_by="topic", first=None)])
-    assert line(text, "First word, one report") .startswith("usually 20 s, slowest 30 s")
-    assert line(text, "First word, two reports").startswith("usually 44 s, slowest 44 s")
+    assert line(text, "First word, one report") .startswith("usually 20.0 s, slowest 30.0 s")
+    assert line(text, "First word, two reports").startswith("usually 44.0 s, slowest 44.0 s")
     assert line(text, "Least free memory").startswith("512 MB")
 
 
