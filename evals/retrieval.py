@@ -21,6 +21,7 @@ EACH_REPORT = 2  # for a comparison, so that neither report is crowded out
 
 METHODS: dict[str, Callable[[ReportIndex, str, list[int], int], list[Hit]]] = {
     "keyword": lambda index, question, report_ids, limit: index.search_keywords(question, report_ids, limit),
+    "meaning": lambda index, question, report_ids, limit: index.search_meaning(question, report_ids, limit),
 }
 
 

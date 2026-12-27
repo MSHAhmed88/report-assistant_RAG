@@ -30,6 +30,11 @@ class VectorStore:
     def report_ids(self) -> set[int]:
         return set(self.counts())
 
+    def all(self, report_ids: list[int]) -> tuple[list[int], np.ndarray]:
+        """Every passage id in these reports, and their embeddings in the same order."""
+        saved = self._collection.get(where={"report_id": {"$in": report_ids}}, include=["embeddings"])
+        return [int(passage_id) for passage_id in saved["ids"]], np.asarray(saved["embeddings"], dtype="float32")
+
     def closest(self, embedding: np.ndarray, report_ids: list[int], limit: int) -> list[tuple[int, float]]:
         """Passage ids and their similarity to the embedding, best first. 1 means the same meaning."""
         if not report_ids:

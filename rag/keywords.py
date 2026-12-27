@@ -124,6 +124,12 @@ class PassageStore:
                 WHERE passage_words MATCH ? AND p.report_id IN ({", ".join("?" * len(report_ids))})
                 ORDER BY score DESC, p.id LIMIT ?""", (query, *report_ids, limit))]
 
+    def get(self, passage_ids: list[int]) -> dict[int, tuple[int, int, str | None, str]]:
+        """Report id, page, label and text of each passage. Any that don't exist are left out."""
+        marks = ", ".join("?" * len(passage_ids))
+        rows = self._read(f"SELECT id, report_id, page, label, text FROM passages WHERE id IN ({marks})", (*passage_ids,))
+        return {row[0]: row[1:] for row in rows}
+
     def _connect(self) -> sqlite3.Connection:
         # isolation_level=None: transactions start and end only where this file says so
         return sqlite3.connect(self.db, timeout=LOCK_WAIT, isolation_level=None)

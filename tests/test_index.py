@@ -306,3 +306,55 @@ def test_similarity_is_the_cosine(index):
     rows[1, :2] = 0.6, 0.8  # 0.6 of the way towards the question
     index.vectors.add(7, [70, 71], rows)
     assert index.vectors.closest(rows[0], [7], 2) == [(70, pytest.approx(1, abs=1e-5)), (71, pytest.approx(0.6, abs=1e-5))]
+
+
+# ---------- meaning search ----------
+
+def test_meaning_search_finds_different_words(index, acme):
+    hits = index.search_meaning("How much is owed?", [acme.id], 2)
+    assert [hit.page for hit in hits] == [1, 3] or [hit.page for hit in hits] == [3, 1]
+    borrowings = next(hit for hit in hits if hit.page == 3)  # this page never says "owed" or "debt"
+    assert "borrowings" in borrowings.text and borrowings.report_id == acme.id
+    assert borrowings.score == pytest.approx(1, abs=1e-5)
+
+
+def test_meaning_search_keeps_to_the_chosen_reports_in_order(index, acme, other):
+    assert {hit.report_id for hit in index.search_meaning("hackers", [other.id], 5)} == {other.id}
+    hits = index.search_meaning("hackers", [acme.id, other.id], 5)
+    assert [hit.page for hit in hits[:2]] in ([2, 1], [1, 2]) and {hit.report_id for hit in hits[:2]} == {acme.id, other.id}
+    assert [hit.score for hit in hits] == sorted((hit.score for hit in hits), reverse=True)
+    assert len(hits) == 5  # every passage there is, in both reports
+
+
+def test_meaning_search_sees_reports_added_and_removed_later(index, acme, tmp_path):
+    index.search_meaning("sales", [acme.id], 3)
+    new = index.add(make_pdf(tmp_path / "new.pdf", ["Revenue rose in all three divisions." + FILLER]), "New", 2025)
+    assert index.search_meaning("sales", [acme.id, new.id], 3)[0].report_id == new.id
+    index.remove(new.id)
+    assert {hit.report_id for hit in index.search_meaning("sales", [acme.id, new.id], 3)} == {acme.id}
+
+
+def test_meaning_search_with_nothing_to_search(index, pdf):
+    assert index.search_meaning("debt", [1], 3) == []  # nothing has been added
+    report = index.add(pdf, "Acme", 2025)
+    assert index.search_meaning("debt", [], 3) == []
+    assert index.search_meaning("  ", [report.id], 3) == []
+    assert len(index.search_meaning("debt", [report.id], 50)) == 3
+
+
+def test_passages_only_in_chromadb_are_never_shown(index, acme):
+    index.vectors.add(acme.id, [9999], index.embedder.embed_passages(["debt"]))
+    assert 9999 not in [hit.passage_id for hit in index.search_meaning("debt", [acme.id], 10)]
+
+
+def test_meaning_search_names_a_report_that_lost_its_embeddings(index, acme):
+    index.vectors.remove(acme.id)
+    with pytest.raises(ReportError, match="Acme 2025"):
+        ReportIndex(index.folder, FakeEmbedder()).search_meaning("debt", [acme.id], 3)
+
+
+def test_every_embedding_can_be_read_back(index, acme, other):
+    ids, rows = index.vectors.all([other.id])
+    assert len(ids) == other.passages and rows.shape == (other.passages, 384)
+    best = ids[int(np.argmax(rows @ index.embedder.embed_question("sales")))]
+    assert best == index.search_meaning("sales", [other.id], 1)[0].passage_id

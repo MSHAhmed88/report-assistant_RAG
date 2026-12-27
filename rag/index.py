@@ -66,6 +66,17 @@ class ReportIndex:
         self._check(report_ids)
         return self.passages.search(question, report_ids, limit)
 
+    def search_meaning(self, question: str, report_ids: list[int], limit: int) -> list[Hit]:
+        """The passages closest in meaning to the question, even if they share no words with it."""
+        self._check(report_ids)
+        if not question.strip() or not report_ids:
+            return []
+        closest = self.vectors.closest(self.embedder.embed_question(question), report_ids, limit)
+        saved = self.passages.get([passage_id for passage_id, _ in closest])
+        # A passage that SQLite doesn't have belongs to a report that was just removed
+        return [Hit(passage_id, *saved[passage_id], similarity) for passage_id, similarity in closest
+                if passage_id in saved]
+
     def _check(self, report_ids: list[int]) -> None:
         for report in self.reports() if self._incomplete.intersection(report_ids) else []:
             if report.id in self._incomplete and report.id in report_ids:
