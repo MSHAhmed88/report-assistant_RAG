@@ -14,6 +14,10 @@ LITTLE_TEXT = 100
 # pypdf's own limit is 100,000, to stop harmful files using up memory. Some genuine reports need a little more.
 LONGEST_LIST = 1_000_000
 
+# The longest passage, and how much of it may be repeated in the next one, in tokens
+LIMIT = 250
+OVERLAP = 40
+
 DAMAGED = "This PDF could not be read. It may be damaged."
 
 # Fonts can store pairs such as "fi" as a single character.
@@ -96,8 +100,8 @@ def _labels(reader: PdfReader, count: int) -> list[str | None]:
     return labels if len(labels) == count else [None] * count
 
 
-def split_pages(pages: list[Page], count_tokens: Callable[[str], int], limit: int = 250,
-                overlap: int = 40) -> list[Passage]:
+def split_pages(pages: list[Page], count_tokens: Callable[[str], int], limit: int = LIMIT,
+                overlap: int = OVERLAP) -> list[Passage]:
     """Cut each page into passages of whole sentences, none longer than limit tokens.
 
     Where its last sentences are short enough, a passage's end is repeated at the start of the next one,

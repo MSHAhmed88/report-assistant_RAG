@@ -33,9 +33,13 @@ def load_reports(file: Path = FOLDER / "reports.toml") -> list[PublicReport]:
     return reports
 
 
+def fingerprint(file: Path) -> str:
+    return hashlib.sha256(file.read_bytes()).hexdigest()
+
+
 def check_download(report: PublicReport) -> None:
     """Raise ReportError unless the right PDF is in place."""
     if not report.pdf.exists():
         raise ReportError(f"Download {report.url} and save it as {report.pdf}")
-    if hashlib.sha256(report.pdf.read_bytes()).hexdigest() != report.sha256:
+    if fingerprint(report.pdf) != report.sha256:
         raise ReportError(f"{report.pdf} is different from the report used in the tests. Download it again from {report.url}")
