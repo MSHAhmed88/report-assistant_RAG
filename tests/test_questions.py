@@ -75,7 +75,7 @@ def test_the_quote_must_be_on_every_listed_page():
 def test_the_real_questions_are_complete():
     count = Counter((q.split, q.kind) for q in load_questions())
     assert count == {("test", "single"): 30, ("test", "comparison"): 10, ("test", "unanswerable"): 10,
-                     ("practice", "single"): 8, ("practice", "comparison"): 2, ("practice", "unanswerable"): 2}
+                     ("practice", "single"): 20, ("practice", "comparison"): 3, ("practice", "unanswerable"): 2}
     known = {r.id for r in load_reports()}
     assert all(set(q.reports) <= known for q in load_questions())
 

@@ -27,10 +27,13 @@ def test_comparison_is_saved_and_says_what_was_timed(tmp_path, capsys):
     index = ReportIndex(tmp_path / "data", FakeEmbedder())
     text = " The directors reviewed this matter during the year and will report on it again in the next one."
     pdf = make_pdf(tmp_path / "a.pdf", ["Net debt fell." + text, "Cyber risks grew." + text, "Sales grew." + text])
+    asked, embed = [], index.embedder.embed_question
+    index.embedder.embed_question = lambda text: asked.append(text) or embed(text)
     ids = {"acme-2025": index.add(pdf, "Acme", 2025).id}
-    question = Question("debt", "single", "test", "How much is owed?", ("acme-2025",),
+    question = Question("debt", "single", "test", "How much does Acme owe?", ("acme-2025",),
                         (Expected("acme-2025", (1,), "debt fell"),))
     saved = json.loads(compare(index, [question], ids, tmp_path / "results").read_text(encoding="utf-8"))
+    assert asked == ["How much does owe?"]  # the same words the app would search for
     assert saved["overlap"] == 1 and saved["ChromaDB"]["found"] == saved["exact"]["found"] == 1
     assert saved["questions"] == 1 and saved["settings"]["index"] == "data"
     assert "doesn't include loading" in capsys.readouterr().out

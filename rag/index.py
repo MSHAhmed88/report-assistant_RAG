@@ -12,14 +12,35 @@ from dataclasses import replace
 from pathlib import Path
 
 from rag.ingest import ReportError, read_pages, split_pages
-from rag.keywords import Hit, PassageStore, Report
+from rag.keywords import Hit, PassageStore, Report, useful_words
 from rag.vectors import VectorStore
 
 METHODS = ("keyword", "meaning", "both")
 # Chosen by a rule set before any scores were seen: use both only if that finds more than the better single method.
-# Of 30 questions about one report: keyword 17, meaning 19, both 19. Of 10 comparisons: 6, 5 and 5.
-DEFAULT_METHOD = "meaning"
+# Of 30 questions about one report: keyword 17, meaning 21, both 22. Of 10 comparisons: 6, 7 and 7.
+DEFAULT_METHOD = "both"
 CANDIDATES = 20  # taken from each search before combining them
+LEGAL_ENDINGS = {"inc", "corp", "corporation", "co", "company", "plc", "ltd", "limited", "holdings", "group"}
+
+
+def without_company(question: str, companies: set[str]) -> str:
+    """Leave the company's name out of a question about that company alone.
+
+    Every passage is about the company already, so its name says nothing about which one is best. It does harm:
+    it pulls the search towards general descriptions of the company and away from the subject of the question.
+    """
+    if len(companies) != 1:  # with two companies, the names say which one is meant
+        return question
+    words = next(iter(companies)).split()
+    endings = []
+    while len(words) > 1 and words[-1].strip(".,").lower() in LEGAL_ENDINGS:
+        endings.insert(0, words.pop())
+    if not words:
+        return question
+    name = r"\s+".join(map(re.escape, words)) + "".join(rf"(?:\s+{re.escape(ending)})?" for ending in endings)
+    # Not before a number, because "Microsoft 365" is a product
+    topic = re.sub(rf"(?<!\w){name}(?:['’]s)?(?!\w)(?!\s+\d)", " ", question, flags=re.IGNORECASE)
+    return " ".join(topic.split()) if useful_words(topic) else question
 
 
 def fuse(rankings: list[list[Hit]], limit: int, k: int = 60) -> list[Hit]:
@@ -95,14 +116,14 @@ class ReportIndex:
 
     def search_keywords(self, question: str, report_ids: list[int], limit: int) -> list[Hit]:
         self._check(report_ids)
-        return self.passages.search(question, report_ids, limit)
+        return self.passages.search(self.topic(question, report_ids), report_ids, limit)
 
     def search_meaning(self, question: str, report_ids: list[int], limit: int) -> list[Hit]:
         """The passages closest in meaning to the question, even if they share no words with it."""
         self._check(report_ids)
         if not question.strip() or not report_ids:
             return []
-        embedding = self.embedder.embed_question(question)
+        embedding = self.embedder.embed_question(self.topic(question, report_ids))
         while True:
             # A report being removed leaves SQLite first, so ChromaDB may still offer its passages for a moment
             existing = self._existing(report_ids)
@@ -111,6 +132,10 @@ class ReportIndex:
             if self._existing(report_ids) == existing:  # nothing was removed while searching
                 return [Hit(passage_id, *saved[passage_id], similarity) for passage_id, similarity in closest
                         if passage_id in saved]
+
+    def topic(self, question: str, report_ids: list[int]) -> str:
+        """The question as it is searched for."""
+        return without_company(question, {report.company for report in self.reports() if report.id in report_ids})
 
     def _existing(self, report_ids: list[int]) -> list[int]:
         return [report.id for report in self.reports() if report.id in report_ids]

@@ -52,6 +52,11 @@ class Hit:
     score: float  # higher is always better
 
 
+def useful_words(question: str) -> list[str]:
+    words = dict.fromkeys(re.findall(r"[^\W_]+", question.lower()))  # each word once, because repeats are very slow
+    return [word for word in words if word not in COMMON_WORDS]
+
+
 class PassageStore:
     """Opens a connection for each operation, because the page uses several threads."""
 
@@ -114,8 +119,7 @@ class PassageStore:
 
     def search(self, question: str, report_ids: list[int], limit: int) -> list[Hit]:
         """The passages that best match any useful word in the question."""
-        words = dict.fromkeys(re.findall(r"[^\W_]+", question.lower()))  # each word once, because repeats are very slow
-        words = [word for word in words if word not in COMMON_WORDS]
+        words = useful_words(question)
         if not words or not report_ids:
             return []
         # Quoted, so that words such as AND and NEAR aren't read as commands. bm25 is lower for better matches.

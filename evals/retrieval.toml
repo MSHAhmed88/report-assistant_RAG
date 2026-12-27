@@ -1,4 +1,4 @@
-# The 62 questions used to test the search. They were agreed on 27 December 2026, before the search was built.
+# The questions used to test the search. The 50 test questions were agreed on 27 December 2026, before the search was built.
 # test: used for the published scores. Change one only to correct a mistake, and say so in the commit message.
 # practice: used while building, so that the search is never adjusted to suit the test questions.
 # pages: PDF page numbers, counted from 1. Each page listed holds the full answer, so finding any one of them counts.
@@ -618,3 +618,142 @@ kind = "unanswerable"
 split = "practice"
 question = "How many customers cancelled Microsoft 365?"
 reports = ["microsoft-2024"]
+
+# ---------- practice: added after the first scores ----------
+# 10 questions were too few to judge a change by. The 50 test questions are not affected.
+
+[[question]]
+id = "practice-nv25-programmers"
+kind = "single"
+split = "practice"
+question = "How many programmers use Nvidia's software tools?"
+reports = ["nvidia-2025"]
+expected = [
+  { report = "nvidia-2025", pages = [7], quote = "over 5.9 million developers worldwide" },
+]
+
+[[question]]
+id = "practice-nv26-import-tax"
+kind = "single"
+split = "practice"
+question = "What import tax applies to the chips Nvidia is allowed to sell to China?"
+reports = ["nvidia-2026"]
+expected = [
+  { report = "nvidia-2026", pages = [10, 26, 36], quote = "subject to a 25% tariff upon importation" },
+]
+
+[[question]]
+id = "practice-nv26-supercomputers"
+kind = "single"
+split = "practice"
+question = "How many of the world's fastest supercomputers run on Nvidia technology?"
+reports = ["nvidia-2026"]
+expected = [
+  { report = "nvidia-2026", pages = [5], quote = "78% of the supercomputers" },
+]
+
+[[question]]
+id = "practice-nv24-arm"
+kind = "single"
+split = "practice"
+question = "How much did it cost Nvidia when the Arm deal fell through?"
+reports = ["nvidia-2024"]
+expected = [
+  { report = "nvidia-2024", pages = [36], quote = "$1.4 billion acquisition termination charge" },
+  { report = "nvidia-2024", pages = [40], quote = "$1.4 billion Arm acquisition termination cost" },
+  { report = "nvidia-2024", pages = [60], quote = "acquisition termination cost of $1.4 billion" },
+]
+
+[[question]]
+id = "practice-nv26-unofficial-sellers"
+kind = "single"
+split = "practice"
+question = "How do unofficial resellers cause problems for Nvidia?"
+reports = ["nvidia-2026"]
+expected = [
+  { report = "nvidia-2026", pages = [17], quote = "which also makes demand forecasting difficult" },
+]
+
+[[question]]
+id = "practice-nv25-takeover"
+kind = "single"
+split = "practice"
+question = "What makes it hard for another company to buy Nvidia?"
+reports = ["nvidia-2025"]
+expected = [
+  { report = "nvidia-2025", pages = [15, 32], quote = "could delay or prevent a change in control" },
+  { report = "nvidia-2025", pages = [88], quote = "Anti-Takeover Effects of Provisions of Delaware Law" },
+  { report = "nvidia-2025", pages = [89], quote = "deterring hostile takeovers" },
+]
+
+[[question]]
+id = "practice-nv26-startups"
+kind = "single"
+split = "practice"
+question = "How does Nvidia help young companies?"
+reports = ["nvidia-2026"]
+expected = [
+  { report = "nvidia-2026", pages = [7], quote = "startups through our Inception program" },
+]
+
+[[question]]
+id = "practice-ms24-security-plan"
+kind = "single"
+split = "practice"
+question = "What is Microsoft's Secure Future Initiative?"
+reports = ["microsoft-2024"]
+expected = [
+  { report = "microsoft-2024", pages = [34], quote = "Secure Future Initiative" },
+]
+
+[[question]]
+id = "practice-ms24-nuance"
+kind = "single"
+split = "practice"
+question = "When did Microsoft buy Nuance?"
+reports = ["microsoft-2024"]
+expected = [
+  { report = "microsoft-2024", pages = [22, 77], quote = "completed our acquisition of Nuance Communications" },
+]
+
+[[question]]
+id = "practice-ms26-currencies"
+kind = "single"
+split = "practice"
+question = "Which foreign currencies matter most to Microsoft?"
+reports = ["microsoft-2026"]
+expected = [
+  { report = "microsoft-2026", pages = [49], quote = "Principal currency exposures include the Euro" },
+]
+
+[[question]]
+id = "practice-ms25-eu-rules"
+kind = "single"
+split = "practice"
+question = "Who checks that Microsoft follows Europe's digital laws?"
+reports = ["microsoft-2025"]
+expected = [
+  { report = "microsoft-2025", pages = [13], quote = "Digital Markets Act and the EU Digital Services Act" },
+]
+
+[[question]]
+id = "practice-ms24-phone-health"
+kind = "single"
+split = "practice"
+question = "What are people suing Microsoft over in connection with mobile phones?"
+reports = ["microsoft-2024"]
+expected = [
+  { report = "microsoft-2024", pages = [86], quote = "handset manufacturers and network operators, is a defendant" },
+]
+
+[[question]]
+id = "practice-nv-dividends"
+kind = "comparison"
+split = "practice"
+question = "How did the total Nvidia paid out in dividends change?"
+reports = ["nvidia-2024", "nvidia-2026"]
+expected = [
+  { report = "nvidia-2024", pages = [32, 42], quote = "$395 million in quarterly cash dividends" },
+  { report = "nvidia-2024", pages = [77], quote = "$395 million, $398 million, and $399 million in cash dividends" },
+  { report = "nvidia-2026", pages = [33, 43, 76], quote = "cash dividends to our shareholders of $974 million" },
+]

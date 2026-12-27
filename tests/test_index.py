@@ -7,7 +7,7 @@ import numpy as np
 import pytest
 
 from rag import keywords
-from rag.index import DEFAULT_METHOD, Hit, ReportIndex, fuse
+from rag.index import DEFAULT_METHOD, Hit, ReportIndex, fuse, without_company
 from rag.ingest import Passage, ReportError, read_pages
 from tests.fake_embedder import FakeEmbedder
 from tests.pdfs import make_pdf
@@ -416,3 +416,39 @@ def test_search_can_use_either_method_or_both(index, acme):
 def test_unknown_method_is_refused(index, acme):
     with pytest.raises(ValueError, match="guess"):
         index.search("debt", [acme.id], 3, "guess")
+
+
+# ---------- leaving out the company's name ----------
+
+@pytest.mark.parametrize("question, companies, topic", [
+    ("When do Nvidia's patents run out?", {"NVIDIA"}, "When do patents run out?"),
+    ("When do NVIDIA’s patents run out?", {"Nvidia Corporation"}, "When do patents run out?"),
+    ("What did Rolls-Royce Holdings plc sell?", {"Rolls-Royce Holdings plc"}, "What did sell?"),
+    ("What did Rolls-Royce sell?", {"Rolls-Royce Holdings plc"}, "What did sell?"),
+    ("Did Nvidia or Microsoft grow faster?", {"Nvidia", "Microsoft"}, "Did Nvidia or Microsoft grow faster?"),
+    ("How many people pay for Microsoft 365?", {"Microsoft"}, "How many people pay for Microsoft 365?"),
+    ("How do metadata rules affect Meta?", {"Meta"}, "How do metadata rules affect ?"),
+    ("Who is Nvidia?", {"Nvidia"}, "Who is Nvidia?"),            # nothing useful would be left
+    ("What is owed?", {"Company"}, "What is owed?"),
+    ("What is owed?", {" "}, "What is owed?"),
+    ("What is owed?", set(), "What is owed?"),
+])
+def test_company_name_is_left_out(question, companies, topic):
+    assert without_company(question, companies) == topic
+
+
+def test_both_searches_leave_out_the_name_when_one_company_is_chosen(index, tmp_path):
+    pages = ["Acme was founded in Ohio. Acme makes anvils, and Acme sells Acme anvils worldwide." + FILLER,
+             "Our patents expire between 2030 and 2041, and each one is reviewed every year." + FILLER]
+    acme = index.add(make_pdf(tmp_path / "acme.pdf", pages), "Acme Inc.", 2025)
+    asked = []
+    embed = index.embedder.embed_question
+    index.embedder.embed_question = lambda text: asked.append(text) or embed(text)
+    assert index.search_keywords("When do Acme's patents expire?", [acme.id], 2)[0].page == 2
+    assert [hit.page for hit in index.search_keywords("When do Acme's patents expire?", [acme.id], 2)] == [2]
+    index.search_meaning("When do Acme's patents expire?", [acme.id], 1)
+    assert asked == ["When do patents expire?"]
+
+    other = index.add(make_pdf(tmp_path / "other.pdf", OTHER), "Other", 2024)
+    index.search_meaning("Does Acme or Other owe more?", [acme.id, other.id], 1)
+    assert asked[-1] == "Does Acme or Other owe more?"

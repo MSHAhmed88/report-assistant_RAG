@@ -28,7 +28,7 @@ def compare(index: ReportIndex, questions: list[Question], ids: dict[str, int], 
     shares, correct, seconds = [], {"ChromaDB": 0, "exact": 0}, {"ChromaDB": [], "exact": []}
     for q in questions:
         report_ids = [ids[report] for report in q.reports]
-        embedding = index.embedder.embed_question(q.question)
+        embedding = index.embedder.embed_question(index.topic(q.question, report_ids))
         passage_ids, rows = index.vectors.all(report_ids)
 
         start = time.perf_counter()
