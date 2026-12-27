@@ -1,4 +1,5 @@
 import json
+import subprocess
 import sys
 import time
 from types import SimpleNamespace
@@ -341,3 +342,10 @@ def test_the_copy_is_given_the_file_and_label(results, tmp_path):
     assert seen.read_text() == f"{results}|--label|With re-ranker"
     copy_in_time(results, command=[sys.executable, "-c", code])
     assert seen.read_text() == str(results)
+
+
+def test_the_scores_are_printed_before_the_copy_starts():
+    code = ("import sys; from pathlib import Path; from evals.langfuse_copy import copy_in_time; print('scores'); "
+            "copy_in_time(Path('x'), command=[sys.executable, '-c', 'print(\"copy\")'])")
+    printed = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, cwd=langfuse_copy.FOLDER.parent)
+    assert printed.stdout.split() == ["scores", "copy"]

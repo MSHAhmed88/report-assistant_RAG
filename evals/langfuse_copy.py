@@ -47,6 +47,7 @@ def copy_in_time(results: Path, label: str | None = None, limit: float = LIMIT,
                  command: tuple[str, ...] = (sys.executable, "-m", "evals.langfuse_copy")) -> None:
     """Copy a run in a separate program, which can be stopped. The client can otherwise wait for many minutes."""
     try:
+        sys.stdout.flush()  # or the scores would appear after the links when the output goes to a file
         subprocess.run([*command, str(results), *(["--label", label] if label else [])], timeout=limit, cwd=FOLDER.parent)
     except subprocess.TimeoutExpired:
         print("Saved here, but Langfuse took too long, so part of the copy may be missing. To try again:\n"
