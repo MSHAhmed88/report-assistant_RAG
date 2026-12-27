@@ -5,11 +5,14 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 
-from pypdf import PdfReader
+from pypdf import PdfReader, apply_configuration
 from pypdf.generic import DictionaryObject, NullObject
 
 # A page with less text than this is probably a picture, such as a scan or a cover.
 LITTLE_TEXT = 100
+
+# pypdf's own limit is 100,000, to stop harmful files using up memory. Some genuine reports need a little more.
+LONGEST_LIST = 1_000_000
 
 DAMAGED = "This PDF could not be read. It may be damaged."
 
@@ -43,6 +46,11 @@ def read_pages(pdf: Path) -> list[Page]:
 
     A damaged page is kept, with no text, so that the pages after it keep their numbers.
     """
+    with apply_configuration(array_maximum_element_count=LONGEST_LIST):
+        return _read_pages(pdf)
+
+
+def _read_pages(pdf: Path) -> list[Page]:
     try:
         reader = PdfReader(pdf)
         locked = reader.is_encrypted and not reader.decrypt("")  # many reports open with an empty password

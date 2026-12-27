@@ -1,5 +1,5 @@
 # Public annual reports (Form 10-K) used for testing. Save each PDF as evals/workspace/documents/<id>.pdf
-# The year is the company's fiscal year: Nvidia's ends in late January.
+# The year is the company's fiscal year: Nvidia's ends in late January, Microsoft's on 30 June.
 
 [[report]]
 id = "nvidia-2026"
@@ -21,3 +21,24 @@ company = "Nvidia"
 year = 2024
 url = "https://s201.q4cdn.com/141608511/files/doc_financials/2024/q4/1cbe8fe7-e08a-46e3-8dcc-b429fc06c1a4.pdf"
 sha256 = "536f66d7f1c3413abbf643e0a02bd0aab65639116fe630225f3f93529244658b"
+
+[[report]]
+id = "microsoft-2026"
+company = "Microsoft"
+year = 2026
+url = "https://microsoft.gcs-web.com/static-files/8a9beeed-0e9e-48e6-b4fb-593d558e2693"
+sha256 = "5e0d85dad7aa97d1146f064f6ebbe3454efe7fcb950d4e9437748bcfc73863ac"
+
+[[report]]
+id = "microsoft-2025"
+company = "Microsoft"
+year = 2025
+url = "https://microsoft.gcs-web.com/static-files/9640e86d-a99f-4502-934d-1d3c883fa786"
+sha256 = "1d13a76168650bb5efb42f29c6da81aa673e44217d082357ec0815afc70abf2e"
+
+[[report]]
+id = "microsoft-2024"
+company = "Microsoft"
+year = 2024
+url = "https://microsoft.gcs-web.com/static-files/1c864583-06f7-40cc-a94d-d11400c83cc8"
+sha256 = "0627f4b836ec187868c4bc1b03c58a11cd35fa6815aa0b615be0ad96a5097408"

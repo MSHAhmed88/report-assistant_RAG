@@ -1,6 +1,6 @@
 import pytest
 from pypdf import PageObject, PdfReader, PdfWriter
-from pypdf.generic import NameObject
+from pypdf.generic import ArrayObject, NameObject, NullObject
 
 from rag.ingest import Page, ReportError, read_pages, split_pages
 from tests.pdfs import make_pdf
@@ -188,3 +188,10 @@ def test_missing_file_is_not_called_damaged(tmp_path):
 def test_hyphenated_words_split_across_lines_are_rejoined(tmp_path, monkeypatch):
     monkeypatch.setattr(PageObject, "extract_text", lambda self: LONG_A + "long-\nterm debt -\nnet")
     assert "long-term debt -\nnet" in read_pages(make_pdf(tmp_path / "a.pdf", [LONG_A]))[0].text
+
+
+def test_very_long_lists_inside_a_pdf_are_accepted(tmp_path):
+    # Microsoft's 2024 to 2026 reports hold lists of up to 135,154 items. pypdf stops at 100,000 unless told otherwise.
+    pdf = edited(make_pdf(tmp_path / "a.pdf", [LONG_A]),
+                 lambda w: w.root_object.update({NameObject("/Extra"): ArrayObject([NullObject()] * 136_000)}))
+    assert "Alpha" in read_pages(pdf)[0].text
