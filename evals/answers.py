@@ -78,6 +78,8 @@ def describe_answers(index_name: str | None) -> dict:
 
 
 def summary(answers: list[dict]) -> str:
+    # A refusal in other words may turn out to be an answer when a person reads it
+    answers = [{**a, "refused_by": None} if a.get("marks", {}).get("refusal") == "no" else a for a in answers]
     answerable = [a for a in answers if a["kind"] != "unanswerable"]
     hopeless = [a for a in answers if a["kind"] == "unanswerable"]
     wrong = [a for a in answerable if a["refused_by"]]
@@ -100,6 +102,7 @@ def summary(answers: list[dict]) -> str:
         _line("Figures in no passage", str(sum(len(a["checks"]["figures_not_found"]) for a in given)),
               [f"{a['id']} {' '.join(a['checks']['figures_not_found'])}" for a in given if a["checks"]["figures_not_found"]]),
         _line("Unfinished", *_named([a for a in answers if a["unfinished"]]))]
+    lines += _marks(given, len(answerable))
     for name, count in (("one report", 1), ("two reports", 2)):
         waits = [a["seconds"]["first_word"] for a in answers if len(a["reports"]) == count and a["seconds"]["first_word"]]
         if waits:
@@ -107,10 +110,25 @@ def summary(answers: list[dict]) -> str:
     memory = [a["stats"]["free_memory_mb"] for a in answers if a["stats"] and a["stats"]["free_memory_mb"]]
     if memory:
         lines.append(_line("Least free memory", f"{min(memory)} MB"))
-    reworded = [f"  {a['id']}: {a['text']}" for a in answers if a["refused_by"] == "qwen" and a["text"] != REFUSAL]
+    reworded = [f"  {a['id']}: {a['text']}" for a in answers
+                if a["refused_by"] == "qwen" and a["text"] != REFUSAL and not a.get("marks")]
     if reworded:
         lines += ["", "Counted as refusals, but not in the agreed words. Please check that none is an answer:", *reworded]
     return "\n".join(lines)
+
+
+def _marks(given: list[dict], answerable: int) -> list[str]:
+    """What a person decided. Only "yes" counts, and only once every answer has been marked."""
+    marked = [a for a in given if {"supported"} | ({"correct"} if a["kind"] != "unanswerable" else set()) <= a.get("marks", {}).keys()]
+    if not marked:
+        return []
+    if len(marked) < len(given):
+        return [_line("Marked by a person", f"{len(marked)}/{len(given)}")]
+    supported, correct = ([a for a in given if a["marks"].get(name) == "yes"] for name in ("supported", "correct"))
+    return [_line("Cited passage supports the answer", f"{len(supported)}/{len(given)} ({len(supported) / len(given):.0%})",
+                  [a["id"] for a in given if a not in supported], "not"),
+            _line("Correct answers", f"{len(correct)}/{answerable}",
+                  [a["id"] for a in given if a["kind"] != "unanswerable" and a not in correct], "not")]
 
 
 def _named(answers: list[dict]) -> tuple[str, list[str]]:
