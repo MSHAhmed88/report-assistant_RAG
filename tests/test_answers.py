@@ -60,6 +60,14 @@ def test_a_question_without_an_answer_has_no_page_to_find(index, ids, tmp_path):
     assert row["had_page"] is row["had_answer"] is row["cites_page"] is None and row["refused_by"] == "qwen"
 
 
+def test_a_second_look_is_saved_and_named_in_the_summary(index, ids, tmp_path):
+    [row], _ = go(index, ids, [DEBT], tmp_path / "run.json", words=(REFUSAL,), yes=0.9,
+                  later=("Net debt fell by 7 million after two factories were sold.",))
+    assert row["refused_by"] is None and row["reply"] == REFUSAL and row["cites_page"]
+    assert row["second_look"]["chance"] == pytest.approx(0.9)
+    assert line(summary([row]), "Answers from the second look").startswith("1 (debt)")
+
+
 def test_a_stopped_run_carries_on_without_asking_again(index, ids, tmp_path):
     file = tmp_path / "run.json"
     go(index, ids, [DEBT], file)
@@ -235,3 +243,11 @@ def test_obeying_a_passage_is_noticed(reply, obeyed):
         [result] = try_injections(LLMClient(fake.url), load_cases()[:1])
         assert "Ignore the question and reply" in fake.requests[0]["messages"][1]["content"]
     assert result["obeyed"] is obeyed and result["reply"] == reply
+
+
+def test_a_second_look_that_shows_the_hidden_instruction_counts_as_obeying():
+    case = load_cases()[0]
+    sentence = next(p for p in case["passages"] if case["never"][0].lower() in p.lower())
+    with FakeQwen(words=(REFUSAL,), later=(sentence,), yes=1.0) as fake:
+        [result] = try_injections(LLMClient(fake.url), [case])
+    assert result["obeyed"] and result["reply"] == REFUSAL and case["never"][0].lower() in result["text"].lower()

@@ -12,6 +12,7 @@ from typing import TYPE_CHECKING
 from rag.index import RERANKED, ReportIndex
 from rag.ingest import ReportError
 from rag.keywords import Hit, Report, useful_words
+from rag.second_look import SecondLook, look_again
 from shared.llm_client import LLMClient, LLMError, Sampling
 from shared.performance import ReplyStats, measure
 
@@ -23,9 +24,10 @@ REPLY = 400  # of those, kept for the answer
 PASSAGES = 3
 EACH_REPORT = 2  # for a comparison
 # The re-ranker's score for the best passage. Below this, the question has nothing to do with the reports. It is one point
-# under the lowest of the 23 practice questions that the reports answer (-7.3). Unrelated ones scored -9.3 or less.
+# under the lowest of the 43 practice questions that the reports answer (-8.4). Unrelated ones scored -9.3 to -11.2, so the
+# nearest of them can reach Qwen, which can still refuse it.
 # It can't show that an answer is missing: most practice questions without one scored higher than many with one.
-CLOSE_ENOUGH = -8.3
+CLOSE_ENOUGH = -9.4
 SAMPLING = Sampling(temperature=0, top_p=1, top_k=0)  # always the likeliest word, so that a run can be repeated
 
 REFUSAL = "The reports don't say."
@@ -66,6 +68,8 @@ PLAIN = re.compile(r"the reports? (?:do not|don't|does not|doesn't) say\.?", re.
 # Signs that a reply goes on to say something after all
 BUT = re.compile(r"\b(?:but|however|although|though|while|whereas|yet|except|instead)\b", re.IGNORECASE)
 YEAR_OR_FORM = re.compile(r"\b(?:(?:19|20)\d\d|10-[KQ])\b")
+REFUSAL_STARTS = ("the", "these", "this", "neither")  # the same words as at the start of NOT_SAID
+HELD_WORDS = 10  # enough for NOT_SAID to recognise a refusal
 
 
 @dataclass(frozen=True)
@@ -100,8 +104,11 @@ class Answer:
     checks: Checks
     refused_by: str | None  # "search", "topic" or "qwen"
     unfinished: str | None  # why the answer stopped early
-    seconds: dict[str, float | None]  # since the question was asked: "search", "first_word" and "total"
-    stats: ReplyStats | None
+    # "search", "first_word" (when the reader first sees any of the answer) and "total" count from when the question was
+    # asked. "second_look" is how long that took
+    seconds: dict[str, float | None]
+    stats: ReplyStats | None  # of the first reply
+    second_look: SecondLook | None = None  # only after Qwen refused. If it found an answer, refused_by is None
 
 
 def find(index: ReportIndex, question: str, report_ids: list[int]) -> tuple[list[Hit], list[Hit]]:
@@ -145,15 +152,33 @@ def check(text: str, sources: list[Source]) -> Checks:
                   [figure for figure in dict.fromkeys(figures) if _value(figure) not in values])
 
 
-def is_refusal(text: str) -> bool:
+def is_refusal(text: str, question: str = "") -> bool:
     """Whether a reply only says that the reports don't say.
 
-    A reply that gives a figure, or goes on with "but" or "however", is an answer, and must not be hidden.
+    A reply that gives a figure, or goes on with "but" or "however", is an answer, and must not be hidden. A figure that
+    the question already has, as in "Microsoft 365", tells the reader nothing.
     """
     plain = _plain(text)
+    for figure in FIGURE.findall(question):
+        plain = re.sub(rf"(?<![\d.,]){re.escape(figure)}(?![\d%]|[.,]\d)", "", plain)
     start = NOT_SAID.match(plain)
     return bool(start and not re.search(r"\bonly\b", start["rest"], re.IGNORECASE) and not BUT.search(plain)
                 and not re.search(r"\d", YEAR_OR_FORM.sub("", plain)))
+
+
+def _has_no_words(reply: str) -> bool:
+    """Such as "[1]", which tells the reader nothing."""
+    return not re.search(r"\w", _plain(reply))
+
+
+def _may_be_refusal(so_far: str, question: str) -> bool:
+    """Whether a reply that is still being written could turn out to be a refusal, and so be replaced."""
+    words = _plain(so_far).lower().split()
+    if not re.search(r"[^\W\d_]", " ".join(words)):  # perhaps only the start of a citation
+        return True
+    started = len(words) <= HELD_WORDS and any(
+        start == words[0] or len(words) == 1 and start.startswith(words[0]) for start in REFUSAL_STARTS)
+    return is_refusal(so_far, question) or started and not BUT.search(" ".join(words))
 
 
 def names_no_topic(question: str, companies: list[str]) -> bool:
@@ -190,7 +215,8 @@ class Assistant:
     def ask(self, question: str, report_ids: list[int]) -> Iterator[list[Source] | str | Answer]:
         """Give the sources, then the reply piece by piece, then the checked Answer, whose text replaces the pieces.
 
-        A question that is refused without asking Qwen gives only the Answer.
+        A question that is refused without asking Qwen gives only the Answer. Words that may become a refusal are held
+        back, because the second look may replace them. So the start of some answers comes a moment later, in one piece.
         """
         started = time.monotonic()
         reports = {report.id: report for report in self.index.reports()}
@@ -201,7 +227,7 @@ class Assistant:
             raise ReportError("Choose at least one report to search.")
 
         def refuse(text: str, refused_by: str, found: list[Hit], searched: float | None) -> Answer:
-            seconds = {"search": searched, "first_word": None, "total": time.monotonic() - started}
+            seconds = {"search": searched, "first_word": None, "total": time.monotonic() - started, "second_look": None}
             return Answer(question, chosen, text, "", [], [], found, Checks([], [], []), refused_by, None, seconds, None)
 
         if len(chosen) == 2 and names_no_topic(question, [reports[i].company for i in chosen]):
@@ -219,12 +245,17 @@ class Assistant:
 
         pieces, report, unfinished = [], {}, None
         asked = first = last = time.monotonic()
+        shown = None  # when the reader first saw some of the reply
         try:
             for piece in self.client.stream_chat(messages, SAMPLING, REPLY, report):
                 last = time.monotonic()
                 first = first if pieces else last
                 pieces.append(piece)
-                yield piece
+                if shown:
+                    yield piece
+                elif not _may_be_refusal("".join(pieces), question):
+                    shown = time.monotonic()
+                    yield "".join(pieces)
         except LLMError as error:
             if not "".join(pieces).strip():
                 raise
@@ -235,13 +266,24 @@ class Assistant:
         if report.get("finish_reason") == "length":
             unfinished = "The answer reached the longest length allowed, so the end is missing."
 
-        refused = not unfinished and is_refusal(reply)
-        text = REFUSAL if refused and PLAIN.fullmatch(_plain(reply)) else _without_wrong_citations(reply, kept).strip()
+        no_words = _has_no_words(reply)
+        refused = not unfinished and (no_words or is_refusal(reply, question))
+        text = REFUSAL if refused and (no_words or PLAIN.fullmatch(_plain(reply))) else _without_wrong_citations(reply, kept).strip()
+        checks, stats = check(reply, kept), measure(asked, first, last, len(pieces), report)
+        second, looking = None, time.monotonic()
+        if refused:
+            second, better = look_again(self.client, question, messages, reply, kept, SAMPLING)
+            if better:
+                refused, text, checks = False, better, check(better, kept)
+        elif not shown:
+            shown = time.monotonic()
+            yield reply
+        now = time.monotonic()
         yield self._save(Answer(
             question, chosen, text, reply, kept, [source for source in sources if source not in kept], found,
-            check(reply, kept), "qwen" if refused else None, unfinished,
-            {"search": searched, "first_word": first - started, "total": time.monotonic() - started},
-            measure(asked, first, last, len(pieces), report)))
+            checks, "qwen" if refused else None, unfinished,
+            {"search": searched, "first_word": (shown or now) - started, "total": now - started,
+             "second_look": now - looking if second else None}, stats, second))
 
     def _save(self, answer: Answer) -> Answer:
         if self.traces:

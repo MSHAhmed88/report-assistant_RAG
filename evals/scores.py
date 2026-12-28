@@ -59,6 +59,8 @@ def summary(answers: list[dict]) -> str:
               [a["id"] for a in wrong if not a["had_answer"]]),
         _line("  by code, before Qwen was asked", *_named([a for a in wrong if a["refused_by"] in ("search", "topic")])),
         _line("Finished answers", str(len(given))),
+        # These quote the report, so the passage always supports them. Whether they are correct is another matter
+        _line("Answers from the second look", *_named([a for a in given if a.get("second_look") and not a["refused_by"]])),
         _line("Answers citing an agreed page", f"{sum(a['cites_page'] for a in checkable)}/{len(checkable)}",
               [a["id"] for a in checkable if not a["cites_page"]], "not"),
         _line("Answers without a citation", *_named([a for a in given if not a["checks"]["cited"]])),

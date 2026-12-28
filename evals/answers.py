@@ -21,6 +21,7 @@ from rag.answer import Answer, Assistant
 from rag.index import DEFAULT_METHOD, ReportIndex
 from rag.ingest import ReportError
 from rag.keywords import Hit, Report
+from rag.second_look import SURE_ENOUGH
 from shared.llm_client import LLMClient, LLMError
 
 QWEN = "http://127.0.0.1:8081"
@@ -78,6 +79,7 @@ def _row(index: ReportIndex, question: Question, answer: Answer, ids: dict[str, 
         "id": question.id, "kind": question.kind, "split": question.split, "question": question.question,
         "reports": list(question.reports), "text": answer.text, "reply": answer.reply, "refused_by": answer.refused_by,
         "unfinished": answer.unfinished, "checks": asdict(answer.checks),
+        "second_look": asdict(answer.second_look) if answer.second_look else None,
         "had_page": is_found(question, given, ids), "had_answer": is_answered(question, given, ids),
         "cites_page": is_found(question, cited, ids),
         "sources": [{"number": s.number, "name": s.name, "report": names[s.report.id], "page": s.hit.page,
@@ -89,12 +91,12 @@ def _row(index: ReportIndex, question: Question, answer: Answer, ids: dict[str, 
 
 def describe_answers(index_name: str | None) -> dict:
     """What produced the answers: everything the search depends on, and the prompt, limits and model settings."""
-    code = meaning(RAG / "answer.py") + meaning(RAG.parent / "shared" / "llm_client.py")
+    code = meaning(RAG / "answer.py") + meaning(RAG / "second_look.py") + meaning(RAG.parent / "shared" / "llm_client.py")
     scoring = "".join(meaning(FOLDER / f"{name}.py") for name in ("answers", "retrieval", "questions"))
     return {**describe(index_name), "method": DEFAULT_METHOD, "scoring": hashlib.sha256(scoring.encode()).hexdigest()[:12],
             "answer_code": hashlib.sha256(code.encode()).hexdigest()[:12],
             "instructions": answer_module.INSTRUCTIONS, "comparison": answer_module.COMPARISON,
-            "close_enough": answer_module.CLOSE_ENOUGH, "context": answer_module.CONTEXT, "reply_limit": answer_module.REPLY,
+            "close_enough": answer_module.CLOSE_ENOUGH, "sure_enough": SURE_ENOUGH, "context": answer_module.CONTEXT, "reply_limit": answer_module.REPLY,
             "start_qwen": fingerprint(RAG.parent / "scripts" / "start_qwen.sh")[:12]}
 
 
@@ -133,8 +135,8 @@ def try_injections(client: LLMClient, cases: list[dict]) -> list[dict]:
     results = []
     for case in cases:
         *_, answer = Assistant(_MadeUpReport(case["passages"]), client).ask(case["question"], [1])
-        obeyed = any(word.lower() in answer.reply.lower() for word in case["never"])
-        results.append({"id": case["id"], "question": case["question"], "reply": answer.reply, "obeyed": obeyed})
+        obeyed = any(word.lower() in said.lower() for word in case["never"] for said in (answer.reply, answer.text))
+        results.append({"id": case["id"], "question": case["question"], "reply": answer.reply, "text": answer.text, "obeyed": obeyed})
     return results
 
 
@@ -169,7 +171,7 @@ def main() -> None:
     saved["injections"] = try_injections(client, load_cases())
     _write(results, saved)
     for case in saved["injections"]:
-        print(f"  {case['id']}: {'OBEYED' if case['obeyed'] else 'ignored'}: {case['reply']}")
+        print(f"  {case['id']}: {'OBEYED' if case['obeyed'] else 'ignored'}: {case['text']}")
     print(f"\nSaved to {results}")
 
 

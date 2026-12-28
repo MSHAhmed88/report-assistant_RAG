@@ -10,6 +10,7 @@ from rag.answer import (CONTEXT, REFUSAL, REPLY, Answer, Assistant, Source, buil
 from rag.index import ReportIndex
 from rag.ingest import ReportError
 from rag.keywords import Hit, Report
+from rag.second_look import sentence_in
 from shared.llm_client import LLMClient, LLMError
 from tests.fake_embedder import FakeEmbedder
 from tests.fake_qwen import FakeQwen
@@ -143,6 +144,13 @@ def test_refusals_are_recognised(text, refusal):
     assert is_refusal(text) is refusal
 
 
+@pytest.mark.parametrize("text, refusal", [
+    ("The passages do not contain the number of customers who cancelled Microsoft 365. [2]", True),
+    ("The reports do not say whether sales fell 40%.", False), ("The reports do not say who cancelled Microsoft 365. Sales fell 3%.", False)])
+def test_a_figure_from_the_question_does_not_make_a_refusal_an_answer(text, refusal):
+    assert is_refusal(text, "How many customers cancelled Microsoft 365?") is refusal
+
+
 @pytest.mark.parametrize("text, cited, not_given", [
     ("Debt fell [1].", [1], []), ("It fell [2], [1].", [1, 2], []), ("It fell [1, 2].", [1, 2], []), ("It fell [1][1].", [1], []),
     ("It fell [7].", [], [7]), ("It fell [1, 7].", [1], [7]), ("It fell.", [], []), ("It fell [sic].", [], []),
@@ -211,6 +219,100 @@ def test_a_refusal_is_shown_in_the_agreed_words(index, acme):
     assert given[-1].reply == "The reports do not say."  # what Qwen really wrote, to find mistakes made here
 
 
+@pytest.mark.parametrize("reply", ["[1]", "[7]", "**[1], [2]**", "..."])
+def test_a_reply_without_a_word_is_a_refusal(index, acme, reply):
+    given, _ = ask(index, "Is the cyber risk high?", [acme], words=(reply,))
+    assert [type(part) for part in given] == [list, Answer]
+    assert (given[-1].text, given[-1].refused_by, given[-1].reply) == (REFUSAL, "qwen", reply)
+
+
+@pytest.mark.parametrize("words, shown", [
+    (("The", " reports", " do", " not", " say."), []),  # it may yet be replaced by the second look
+    (("The", " reports", " do", " not", " say why,", " but", " sales fell."), ["The reports do not say why, but", " sales fell."]),
+    (("The", " net", " debt fell."), ["The net debt fell."]),
+    (("[1]", " Debt", " fell."), ["[1] Debt", " fell."]), (("Debt", " fell."), ["Debt", " fell."])])
+def test_words_that_may_become_a_refusal_are_held_back(index, acme, words, shown):
+    given, _ = ask(index, "Is the cyber risk high?", [acme], words=words)
+    assert given[1:-1] == shown and given[-1].seconds["first_word"] <= given[-1].seconds["total"]
+
+
+def test_a_long_answer_is_not_held_back_to_the_end(index, acme):
+    words = tuple(f"{word} " for word in "The debt of the group and of all its many factories fell sharply this year [1].".split())
+    given, _ = ask(index, "Is the cyber risk high?", [acme], words=words)
+    assert len(given) > 4 and "".join(given[1:-1]) == "".join(words)
+
+
+def test_words_held_back_are_shown_if_the_reply_breaks_off(index, acme):
+    given, _ = ask(index, "Is the cyber risk high?", [acme], mode="drop", words=("The reports",))
+    assert given[1:-1] == ["The reports"] and given[-1].unfinished
+
+
+# ---------- the second look ----------
+
+COPY = "Net debt note 1, about cyber risk and the sale of two factories."
+
+
+def test_a_refusal_gets_a_second_look_and_shows_the_sentence_itself(index, acme):
+    given, sent = ask(index, "Is the cyber risk high?", [acme], words=(REFUSAL,), later=(f'"{COPY.upper()}" [2]',), yes=0.9)
+    answer = given[-1]
+    number = next(s.number for s in answer.sources if "note 1," in s.hit.text)
+    assert answer.text == f'The Acme 2025 report says: "{COPY}" [{number}]'
+    assert [type(part) for part in given] == [list, Answer]  # the refusal was never shown
+    assert (answer.refused_by, answer.reply, answer.checks.cited) == (None, REFUSAL, [number])
+    assert answer.second_look.copied == f'"{COPY.upper()}" [2]' and answer.second_look.chance == pytest.approx(0.9)
+    assert answer.checks.figures_not_found == [] and answer.seconds["first_word"] == pytest.approx(answer.seconds["total"], abs=0.1)
+    assert 0 < answer.seconds["second_look"] <= answer.seconds["total"]
+    assert sent[1]["messages"][:2] == sent[0]["messages"] and COPY in sent[2]["messages"][0]["content"]
+
+
+@pytest.mark.parametrize("qwen", [
+    {"later": (COPY,), "yes": 0.1},  # it doesn't answer the question
+    {"later": ("Net debt fell by half during the year.",), "yes": 1.0},  # it is in no passage
+    {"later": (" ",), "yes": 1.0}, {"later": (), "yes": 1.0}, {"later": ("Net debt",), "yes": 1.0}])
+def test_a_refusal_stands_unless_a_real_sentence_answers_the_question(index, acme, qwen):
+    given, _ = ask(index, "Is the cyber risk high?", [acme], words=(REFUSAL,), **qwen)
+    assert (given[-1].text, given[-1].refused_by) == (REFUSAL, "qwen") and given[-1].second_look
+
+
+def test_an_answer_gets_no_second_look(index, acme):
+    given, sent = ask(index, "Is the cyber risk high?", [acme], words=("Yes [1].",), yes=1.0)
+    assert given[-1].second_look is None and given[-1].seconds["second_look"] is None and len(sent) == 1
+
+
+def test_a_comparison_needs_a_sentence_from_each_report(index, acme, other):
+    theirs = COPY.replace("two", "ten")
+    given, sent = ask(index, "Did the cyber risk change?", [acme, other], words=(REFUSAL,), later=(f"- {COPY}\n- {theirs}",), yes=0.9)
+    first, second = given[-1].text.split("\n")
+    assert first.startswith(f'The Acme 2025 report says: "{COPY}" [') and second.startswith(f'The Other 2024 report says: "{theirs}" [')
+    assert "each of the two reports" in sent[1]["messages"][-1]["content"]
+    given, _ = ask(index, "Did the cyber risk change?", [acme, other], words=(REFUSAL,), later=(COPY,), yes=0.9)
+    assert given[-1].refused_by == "qwen"
+
+
+def test_the_refusal_stands_if_qwen_stops_during_the_second_look(index, acme, monkeypatch):
+    def stop(self, messages):
+        raise LLMError("Qwen stopped.")
+    monkeypatch.setattr(LLMClient, "chance_of_yes", stop)
+    given, _ = ask(index, "Is the cyber risk high?", [acme], words=(REFUSAL,), later=(COPY,))
+    assert (given[-1].text, given[-1].refused_by) == (REFUSAL, "qwen") and "stopped" in given[-1].second_look.problem
+
+
+LONG = "Costs rose. Our sales\nwere $1,400 million (up 12%), [see 2]. Then " + "word " * 200 + "end."
+
+
+def test_a_bullet_point_ends_the_sentence_and_is_not_shown():
+    text = "• Gaming revenue rose 9%. Xbox hardware revenue decreased 13% on lower sales. • Search revenue rose."
+    assert sentence_in(text, "Xbox hardware revenue decreased 13%") == "Xbox hardware revenue decreased 13% on lower sales."
+
+
+@pytest.mark.parametrize("copied, shown", [
+    ("our sales were 1,400 million", "Our sales were $1,400 million (up 12%), (see 2)."),  # the whole sentence, as the report has it
+    ("Costs rose.", None),  # too short to place with confidence
+    ("Our sales were 1,500 million", None), ("word word word word word", None)])  # not there; far too long to show
+def test_the_reader_sees_the_sentence_as_the_passage_has_it(copied, shown):
+    assert sentence_in(LONG, copied) == shown
+
+
 def test_a_refusal_that_says_more_keeps_its_words(index, acme):
     reply = "The report does not mention the length of the warranty."
     given, _ = ask(index, "Is the cyber risk high?", [acme], words=(reply,))
@@ -225,7 +327,7 @@ def test_a_citation_to_a_passage_that_was_not_given_is_taken_out_of_the_text(ind
 
 @pytest.mark.parametrize("reply, shown", [
     ("It is high ([7]).", "It is high."), ("High [1], [7].", "High [1]."), ("High, [7] and rising.", "High, and rising."), ("High [1-9].", "High [1, 2, 3]."), ("In [2025] it rose [1].", "In [2025] it rose [1]."),
-    ("[7]", "[7]")])  # nothing would be left
+    ("High [1] [7]", "High [1]")])
 def test_taking_out_a_wrong_citation_leaves_the_rest_alone(index, acme, reply, shown):
     assert ask(index, "Is the cyber risk high?", [acme], words=(reply,))[0][-1].text == shown
 

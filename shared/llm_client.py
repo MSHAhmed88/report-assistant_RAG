@@ -1,5 +1,6 @@
 """Talks to llama-server. Knows nothing about Gradio, so RAG and agents can use it too."""
 import json
+import math
 from collections.abc import Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass
@@ -76,6 +77,22 @@ class LLMClient:
         }
         with self._connect("/v1/chat/completions", body) as response:
             yield from self._read_events(response, {} if report is None else report)
+
+    def chance_of_yes(self, messages: list[dict]) -> float:
+        """How likely "yes" is compared with "no" as the first word of the reply. 0 if neither is likely."""
+        body = {"messages": as_first_read(messages), "temperature": 0, "top_p": 1, "top_k": 0, "max_tokens": 1,
+                "logprobs": True, "top_logprobs": 20}
+        with self._connect("/v1/chat/completions", body) as response:
+            try:
+                chances = {"yes": 0.0, "no": 0.0}
+                for word in response.json()["choices"][0]["logprobs"]["content"][0]["top_logprobs"]:
+                    name = word["token"].strip().lower()
+                    if name in chances:
+                        chances[name] += math.exp(word["logprob"])
+            except (ValueError, KeyError, IndexError, TypeError) as e:
+                raise LLMError("Qwen's server could not say how sure it was. It may need updating.") from e
+        total = sum(chances.values())
+        return chances["yes"] / total if total else 0.0
 
     @contextmanager
     def _connect(self, path: str, body: dict) -> Iterator[requests.Response]:

@@ -19,6 +19,21 @@ def test_streams_pieces_in_order_and_sends_settings():
         True, 0.3, 0.9, 40, 800)
 
 
+@pytest.mark.parametrize("yes, share", [(0.8, 0.8), (0.0, 0.0), (1.0, 1.0), (None, 0.0)])
+def test_the_chance_of_yes_leaves_out_every_other_word(yes, share):
+    with FakeQwen(yes=yes) as qwen:
+        assert LLMClient(qwen.url).chance_of_yes(ASK) == pytest.approx(share)
+        [sent] = qwen.requests
+    assert (sent["max_tokens"], sent["temperature"], sent["messages"]) == (1, 0, ASK)
+
+
+def test_odds_that_are_missing_are_explained(monkeypatch):
+    with FakeQwen() as qwen:
+        monkeypatch.setattr("tests.fake_qwen.math.log", lambda chance: None)
+        with pytest.raises(LLMError, match="how sure"):
+            LLMClient(qwen.url).chance_of_yes(ASK)
+
+
 def test_counts_tokens():
     with FakeQwen() as qwen:
         assert LLMClient(qwen.url).count_tokens(ASK) == 5 and qwen.requests == []

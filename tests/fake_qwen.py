@@ -3,6 +3,7 @@
 Run it by hand to try the page without Qwen:  python -m tests.fake_qwen
 """
 import json
+import math
 import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -15,9 +16,11 @@ def count_tokens(messages):
 
 class FakeQwen:
     def __init__(self, port=0, words=("Hello", " from", " fake", " Qwen."), delay=0.0,
-                 first_delay=0.0, mode="ok", finish="stop"):
+                 first_delay=0.0, mode="ok", finish="stop", later=None, yes=0.0):
         self.words, self.delay, self.first_delay, self.mode = words, delay, first_delay, mode
         self.finish = finish
+        self.later = later  # the words of every reply after the first, if they differ
+        self.yes = yes  # how likely "yes" is when only the odds are asked for. None: neither word is likely
         self.requests = []
         fake = self
 
@@ -52,6 +55,11 @@ class FakeQwen:
                 if self.path.endswith("/input_tokens"):
                     return self._json(200, {"input_tokens": count_tokens(json.loads(body)["messages"])})
                 fake.requests.append(json.loads(body))
+                if fake.requests[-1].get("logprobs"):
+                    odds = {"The": 1.0} if fake.yes is None else {"Yes": fake.yes * 0.75, "yes": fake.yes * 0.25, "No": 1 - fake.yes}
+                    likely = [{"token": word, "logprob": math.log(chance)} for word, chance in odds.items() if chance]
+                    return self._json(200, {"choices": [{"logprobs": {"content": [{"top_logprobs": likely}]}}]})
+                words = fake.words if fake.later is None or len(fake.requests) == 1 else fake.later
                 self.send_response(200)
                 self.send_header("Content-Type", "text/event-stream")
                 self.send_header("Transfer-Encoding", "chunked")
@@ -60,7 +68,7 @@ class FakeQwen:
                 try:
                     time.sleep(fake.first_delay)
                     self._event({"choices": [{"delta": {"role": "assistant", "content": None}}]})
-                    for word in fake.words:
+                    for word in words:
                         self._event({"choices": [{"delta": {"content": word}}]})
                         time.sleep(fake.delay)
                     if fake.mode == "drop":
@@ -69,7 +77,7 @@ class FakeQwen:
                         self._event({"error": {"message": "out of memory"}})
                         return self._chunk(b"")
                     self._event({"choices": [{"finish_reason": fake.finish, "delta": {}}], "model": "fake", "timings": {
-                        "cache_n": 7, "prompt_n": 3, "predicted_n": len(fake.words), "predicted_per_second": 12.34}})
+                        "cache_n": 7, "prompt_n": 3, "predicted_n": len(words), "predicted_per_second": 12.34}})
                     self._chunk(b"data: [DONE]\n\n")
                     self._chunk(b"")  # an empty chunk marks the end
                 except OSError:

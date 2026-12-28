@@ -158,13 +158,17 @@ class Traces:
             trace.start_observation(name="Search", as_type="retriever", input=answer.question, output=record["found"]).end(
                 end_time=after(searched))
         if answer.stats:
-            first = datetime.fromtimestamp(after(answer.seconds["first_word"] - searched) / 1_000_000_000, UTC)
+            again = answer.seconds.get("second_look") or 0
+            first = datetime.fromtimestamp(after(answer.stats.first_word_seconds) / 1_000_000_000, UTC)
             trace.start_observation(
                 name="Qwen", as_type="generation", input=build_messages(answer.question, answer.sources), output=answer.reply,
                 model=answer.stats.model, model_parameters={"temperature": 0, "max_tokens": REPLY, "context": CONTEXT},
                 usage_details={"input": (answer.stats.read_tokens or 0) + (answer.stats.reused_tokens or 0),
                                "output": answer.stats.tokens},
-                completion_start_time=first).end(end_time=after(total - searched))
+                completion_start_time=first).end(end_time=after(total - searched - again))
+            if answer.second_look:
+                trace.start_observation(name="Second look", as_type="generation", input=answer.question, model=answer.stats.model,
+                                        output=record["second_look"]).end(end_time=after(again))
         trace.end(end_time=after(total))
 
 
@@ -188,6 +192,7 @@ def _describe(answer: Answer) -> dict:
         "found": [{"passage_id": hit.passage_id, "report_id": hit.report_id, "page": hit.page, "score": hit.score}
                   for hit in answer.found],
         "sources": [_passage(source) for source in answer.sources], "dropped": [_passage(source) for source in answer.dropped],
+        "second_look": asdict(answer.second_look) if answer.second_look else None,
         "seconds": answer.seconds, "stats": asdict(answer.stats) if answer.stats else None}
 
 
