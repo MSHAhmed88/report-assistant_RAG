@@ -1,4 +1,5 @@
 import json
+from dataclasses import replace
 
 import pytest
 
@@ -94,6 +95,13 @@ def test_an_answer_that_broke_off_is_asked_again_and_the_file_says_so(index, ids
     assert len(json.loads(file.read_text())["stopped"]) == 1
 
 
+@pytest.mark.parametrize("split, shown", [("practice", True), ("test", False), ("fresh", False)])
+def test_answers_that_a_person_will_mark_are_not_shown(index, ids, tmp_path, capsys, split, shown):
+    go(index, ids, [replace(DEBT, split=split)], tmp_path / "run.json")
+    printed = capsys.readouterr().out
+    assert "debt" in printed and (DEBT.question in printed) is shown
+
+
 def test_an_answer_that_reached_the_limit_is_kept(index, ids, tmp_path):
     [row], _ = go(index, ids, [DEBT], tmp_path / "run.json", finish="length")
     assert "longest" in row["unfinished"]
@@ -126,13 +134,15 @@ def test_a_run_that_carries_on_keeps_its_own_questions(tmp_path):
     assert choose_file("practice", file, False, tmp_path) == ("test", file)
 
 
-def test_the_test_questions_are_not_asked_twice_by_accident(tmp_path):
-    assert choose_file("test", None, False, tmp_path)[0] == "test"
-    file = saved_run(tmp_path, "test")
+@pytest.mark.parametrize("split, other", [("test", "fresh"), ("fresh", "test")])
+def test_test_questions_are_not_asked_twice_by_accident(tmp_path, split, other):
+    assert choose_file(split, None, False, tmp_path)[0] == split
+    file = saved_run(tmp_path, split)
     with pytest.raises(SystemExit, match=file.name):
-        choose_file("test", None, False, tmp_path)
-    split, new = choose_file("test", None, True, tmp_path)
-    assert split == "test" and new != file
+        choose_file(split, None, False, tmp_path)
+    chosen, new = choose_file(split, None, True, tmp_path)
+    assert chosen == split and new != file
+    assert choose_file(other, None, False, tmp_path)[0] == other
     assert choose_file("practice", None, False, tmp_path)[0] == "practice"
 
 

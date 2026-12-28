@@ -151,7 +151,7 @@ def main() -> None:
     if args.all_reports:
         print("Many facts are repeated every year. The same answer in another year's report is counted as wrong here,\n"
               "so these scores make searching every report look worse than it is.")
-    if args.split == "test":  # practice runs are for trying things out
+    if args.split != "practice":  # practice runs are for trying things out
         copy_in_time(file, args.label)
 
 

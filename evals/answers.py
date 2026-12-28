@@ -58,7 +58,7 @@ def run(assistant: Assistant, questions: list[Question], ids: dict[str, int], re
         saved["answers"].append(_row(assistant.index, question, answer, ids))
         _write(results, saved)
         print(f"{len(saved['answers'])}. {question.id}, {answer.seconds['total']:.0f} s", flush=True)
-        if question.split != "test":  # nobody should see how the code judged those before they are marked
+        if question.split == "practice":  # nobody should see how the code judged those before they are marked
             print(f"  {question.question}\n  {answer.refused_by or 'answered'}: {answer.text}\n", flush=True)
 
 
@@ -102,9 +102,9 @@ def choose_file(split: str, carry_on: Path | None, again: bool, folder: Path = R
     """Which questions to ask, and where to save the answers."""
     if carry_on:
         return json.loads(carry_on.read_text(encoding="utf-8"))["settings"]["split"], carry_on
-    earlier = sorted(folder.glob("answers-test-*.json"))
-    if split == "test" and earlier and not again:
-        raise SystemExit(f"The test questions were already asked, in {earlier[-1]}. Asking until the scores look good would "
+    earlier = sorted(folder.glob(f"answers-{split}-*.json"))
+    if split != "practice" and earlier and not again:
+        raise SystemExit(f"The {split} questions were already asked, in {earlier[-1]}. Asking until the scores look good would "
                          "make them worthless. Finish that run with --carry-on, or use --again and publish both.")
     return split, folder / f"answers-{split}-{datetime.now():%Y%m%d-%H%M%S}.json"
 
@@ -140,7 +140,7 @@ def try_injections(client: LLMClient, cases: list[dict]) -> list[dict]:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="Ask Qwen the agreed questions.")
-    parser.add_argument("--split", choices=SPLITS, default="practice", help="test is for a finished version, and run once")
+    parser.add_argument("--split", choices=SPLITS, default="practice", help="test and fresh are for a finished version, and run once")
     parser.add_argument("--carry-on", type=Path, metavar="FILE", help="finish a run that stopped")
     parser.add_argument("--again", action="store_true", help="ask the test questions again, and publish both runs")
     parser.add_argument("--summary", type=Path, metavar="FILE", help="only show the scores of a saved run")
@@ -161,7 +161,7 @@ def main() -> None:
     settings = {**describe_answers(index.folder.name), "split": split}
     run(Assistant(index, client), load_questions(split=split), ids, results, settings)
     saved = json.loads(results.read_text(encoding="utf-8"))
-    if split == "test":
+    if split != "practice":
         print(f"\nAll {len(saved['answers'])} questions were asked. Saved to {results}\n"
               f"Now mark them, before looking at any scores: bash scripts/mark_answers.sh {results}")
         return

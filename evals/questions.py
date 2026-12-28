@@ -14,7 +14,7 @@ from evals.reports import FOLDER, check_download, load_reports
 from rag.ingest import read_pages
 
 KINDS = ("single", "comparison", "unanswerable")
-SPLITS = ("test", "practice")
+SPLITS = ("test", "fresh", "practice")  # retrieval.toml says what each is for
 
 
 @dataclass(frozen=True)
