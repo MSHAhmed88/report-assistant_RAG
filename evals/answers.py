@@ -56,6 +56,8 @@ def run(assistant: Assistant, questions: list[Question], ids: dict[str, int], re
             stop(question.id, str(error))
         if answer.unfinished and answer.stats.ended != "length":  # the connection broke, which isn't Qwen's own doing
             stop(question.id, answer.unfinished)
+        if answer.second_look and answer.second_look.problem:
+            stop(question.id, answer.second_look.problem)
         saved["answers"].append(_row(assistant.index, question, answer, ids))
         _write(results, saved)
         print(f"{len(saved['answers'])}. {question.id}, {answer.seconds['total']:.0f} s", flush=True)

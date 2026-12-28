@@ -76,7 +76,7 @@ def _marks_needed(row: dict) -> list[str]:
 
 def _show_answer(row: dict, place: int, total: int, show: Callable[..., None]) -> None:
     show(f"\n{'=' * 100}\nAnswer {place} of {total}\n\nQuestion: {row['question']}\nReports:  {', '.join(row['reports'])}\n\n"
-         f"Qwen's answer:\n{_wrap(row['text'])}\n")
+         f"Answer:\n{_wrap(row['text'])}\n")
     if is_refusal_in_doubt(row) and row.get("marks", {}).get("refusal") != "no":
         return
     cited = [source for source in row["sources"] if source["number"] in row["checks"]["cited"]]

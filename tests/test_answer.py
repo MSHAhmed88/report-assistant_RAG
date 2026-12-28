@@ -236,6 +236,20 @@ def test_words_that_may_become_a_refusal_are_held_back(index, acme, words, shown
     assert given[1:-1] == shown and given[-1].seconds["first_word"] <= given[-1].seconds["total"]
 
 
+@pytest.mark.parametrize("reply", [
+    "The passages do not contain the number who cancelled Microsoft 365. [1]", "The reports do not say how many were sold in 2025.",
+    "The report does not say when the 10-K was filed.", "[Passage 1] The reports do not say."])
+def test_a_refusal_is_held_back_although_figures_arrive_one_digit_at_a_time(index, acme, reply):
+    given, _ = ask(index, "Is the cyber risk of Microsoft 365 high?", [acme], words=tuple(re.findall(r"\d|\D+", reply)))
+    assert [type(part) for part in given] == [list, Answer] and given[-1].refused_by == "qwen"
+
+
+def test_a_figure_that_makes_a_reply_an_answer_is_shown_at_once(index, acme):
+    words = ("The reports do not say why the sales of Acme fell ", "4", "0", "%", " in all.")
+    given, _ = ask(index, "Is the cyber risk high?", [acme], words=words)
+    assert given[1:-1] == ["The reports do not say why the sales of Acme fell 40%", " in all."]
+
+
 def test_a_long_answer_is_not_held_back_to_the_end(index, acme):
     words = tuple(f"{word} " for word in "The debt of the group and of all its many factories fell sharply this year [1].".split())
     given, _ = ask(index, "Is the cyber risk high?", [acme], words=words)
@@ -259,7 +273,7 @@ def test_a_refusal_gets_a_second_look_and_shows_the_sentence_itself(index, acme)
     assert answer.text == f'The Acme 2025 report says: "{COPY}" [{number}]'
     assert [type(part) for part in given] == [list, Answer]  # the refusal was never shown
     assert (answer.refused_by, answer.reply, answer.checks.cited) == (None, REFUSAL, [number])
-    assert answer.second_look.copied == f'"{COPY.upper()}" [2]' and answer.second_look.chance == pytest.approx(0.9)
+    assert answer.second_look.judged == COPY and answer.second_look.copied == f'"{COPY.upper()}" [2]' and answer.second_look.chance == pytest.approx(0.9)
     assert answer.checks.figures_not_found == [] and answer.seconds["first_word"] == pytest.approx(answer.seconds["total"], abs=0.1)
     assert 0 < answer.seconds["second_look"] <= answer.seconds["total"]
     assert sent[1]["messages"][:2] == sent[0]["messages"] and COPY in sent[2]["messages"][0]["content"]
@@ -272,6 +286,14 @@ def test_a_refusal_gets_a_second_look_and_shows_the_sentence_itself(index, acme)
 def test_a_refusal_stands_unless_a_real_sentence_answers_the_question(index, acme, qwen):
     given, _ = ask(index, "Is the cyber risk high?", [acme], words=(REFUSAL,), **qwen)
     assert (given[-1].text, given[-1].refused_by) == (REFUSAL, "qwen") and given[-1].second_look
+
+
+@pytest.mark.parametrize("reply", [
+    "The reports do not say so directly. The warranty lasts 3 years [1].", "The reports don't say so directly. Acme and Other build them.",
+    "The reports don't say. The passages only describe costs [1]."])
+def test_a_refusal_that_says_anything_else_is_never_replaced(index, acme, reply):
+    given, sent = ask(index, "Is the cyber risk 3 times as high?", [acme], words=(reply,), later=(COPY,), yes=1.0)
+    assert given[-1].text == reply and given[-1].second_look is None and len(sent) == 1
 
 
 def test_an_answer_gets_no_second_look(index, acme):
@@ -289,12 +311,46 @@ def test_a_comparison_needs_a_sentence_from_each_report(index, acme, other):
     assert given[-1].refused_by == "qwen"
 
 
+@pytest.mark.parametrize("newer_first", [False, True])
+@pytest.mark.parametrize("copied, found", [
+    (("STAFF_OLD", "STAFF_NEW"), True), (("STAFF_NEW", "STAFF_OLD"), True), (("STAFF_OLD",), False),
+    (("STAFF_OLD", "STAFF_OLD"), True)])  # both reports may really say the same
+def test_each_report_needs_a_line_of_its_own_whatever_their_order(index, tmp_path, newer_first, copied, found):
+    said = {"STAFF_OLD": "We employed 42,000 people at the end of fiscal 2025.", "STAFF_NEW": "We employed 45,000 people at the end of fiscal 2026."}
+    old = index.add(make_pdf(tmp_path / "old.pdf", [said["STAFF_OLD"] + FILLER]), "Acme", 2025)
+    new = index.add(make_pdf(tmp_path / "new.pdf", [said["STAFF_NEW"] + " " + said["STAFF_OLD"] + FILLER]), "Acme", 2026)
+    given, _ = ask(index, "Did staff numbers change?", [new, old] if newer_first else [old, new], words=(REFUSAL,), yes=0.9,
+                   later=("\n".join(said[line] for line in copied),))
+    assert (given[-1].refused_by is None) is found
+    if found:
+        lines = given[-1].text.split("\n")
+        assert [line[:20] for line in lines] == (["The Acme 2026 report", "The Acme 2025 report"][:: 1 if newer_first else -1])
+        assert "42,000" in next(line for line in lines if "2025 report" in line)
+        assert ("45,000" in given[-1].text) is ("STAFF_NEW" in copied)
+
+
 def test_the_refusal_stands_if_qwen_stops_during_the_second_look(index, acme, monkeypatch):
     def stop(self, messages):
         raise LLMError("Qwen stopped.")
     monkeypatch.setattr(LLMClient, "chance_of_yes", stop)
     given, _ = ask(index, "Is the cyber risk high?", [acme], words=(REFUSAL,), later=(COPY,))
     assert (given[-1].text, given[-1].refused_by) == (REFUSAL, "qwen") and "stopped" in given[-1].second_look.problem
+
+
+TABLE = "Item 8 Revenue " + "1,400 " * 50
+DENIAL = "We do not believe, having taken advice " + "from counsel in many places " * 9 + "that "
+
+
+@pytest.mark.parametrize("passage, copied, shown", [
+    ("Sales are made without a licence to the U.S. Government and to Acme Inc. Limited there. Costs rose.", "sales are made without a licence",
+     "Sales are made without a licence to the U.S. Government and to Acme Inc. Limited there."),
+    (TABLE + "Revenue not yet earned was $684 billion. Costs rose.", "Revenue not yet earned was", "… Revenue not yet earned was $684 billion."),
+    (DENIAL + "Microsoft misled investors about its sales. Costs rose.", "Microsoft misled investors about its sales", None),
+    ("not misled investors about its cloud sales. Costs rose.", "misled investors about its cloud sales",
+     "… not misled investors about its cloud sales."),
+    ("Costs rose. We employed 45,000 people at the end of", "We employed 45,000 people", "We employed 45,000 people at the end of …")])
+def test_a_quote_is_whole_or_shows_where_it_was_cut(passage, copied, shown):
+    assert sentence_in(passage, copied) == shown
 
 
 LONG = "Costs rose. Our sales\nwere $1,400 million (up 12%), [see 2]. Then " + "word " * 200 + "end."

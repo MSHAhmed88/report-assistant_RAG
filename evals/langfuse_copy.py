@@ -188,7 +188,8 @@ def _replay(rows: dict[str, dict]) -> Callable:
         if "reply" not in row:
             return row["hits"]
         return {"answer": row["text"], "qwen_wrote": row["reply"],
-                "passages": [f"[{s['number']}] {s['name']}: {s['text']}" for s in row["sources"]]}
+                "passages": [f"[{s['number']}] {s['name']}: {s['text']}" for s in row["sources"]],
+                **({"second_look": row["second_look"]} if row.get("second_look") else {})}
     return replay
 
 

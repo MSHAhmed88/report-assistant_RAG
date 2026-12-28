@@ -9,7 +9,7 @@ from evals.questions import Expected, Question
 from evals.scores import summary
 from rag.answer import REFUSAL, Assistant
 from rag.index import ReportIndex
-from shared.llm_client import LLMClient
+from shared.llm_client import LLMClient, LLMError
 from tests.fake_embedder import FakeEmbedder
 from tests.fake_qwen import FakeQwen
 from tests.fake_reranker import FakeReranker
@@ -66,6 +66,17 @@ def test_a_second_look_is_saved_and_named_in_the_summary(index, ids, tmp_path):
     assert row["refused_by"] is None and row["reply"] == REFUSAL and row["cites_page"]
     assert row["second_look"]["chance"] == pytest.approx(0.9)
     assert line(summary([row]), "Answers from the second look").startswith("1 (debt)")
+
+
+def test_a_problem_during_the_second_look_is_not_saved_as_a_refusal(index, ids, tmp_path, monkeypatch):
+    def stop(self, messages):
+        raise LLMError("Qwen took too long to respond.")
+    monkeypatch.setattr(LLMClient, "chance_of_yes", stop)
+    file = tmp_path / "run.json"
+    with pytest.raises(SystemExit, match="too long"):
+        go(index, ids, [DEBT], file, words=(REFUSAL,), later=("Net debt fell by 7 million after two factories were sold.",))
+    saved = json.loads(file.read_text())
+    assert saved["answers"] == [] and saved["stopped"][0]["id"] == "debt"
 
 
 def test_a_stopped_run_carries_on_without_asking_again(index, ids, tmp_path):

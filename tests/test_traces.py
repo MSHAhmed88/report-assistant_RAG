@@ -128,9 +128,9 @@ def test_langfuse_shows_how_long_each_step_really_took(folder, monkeypatch):
 def test_a_second_look_is_saved_and_gets_a_step_of_its_own(folder, monkeypatch):
     monkeypatch.setattr("rag.traces.time.time_ns", lambda: 1000 * SECOND)
     client, again = FakeLangfuse(), answer(ACME)
-    again = replace(again, second_look=SecondLook("Debt of Acme fell.", 0.9), seconds={**again.seconds, "second_look": 4.0})
+    again = replace(again, second_look=SecondLook("Debt of Acme fell.", chance=0.9), seconds={**again.seconds, "second_look": 4.0})
     id = Traces(folder, client).save(again)
-    assert saved(folder)[id]["second_look"] == {"copied": "Debt of Acme fell.", "chance": 0.9, "problem": None}
+    assert saved(folder)[id]["second_look"] == {"copied": "Debt of Acme fell.", "judged": None, "chance": 0.9, "problem": None}
     search, qwen, second = client.traces[0].steps
     assert [step.ended / SECOND - 1000 for step in (search, qwen, second)] == [1.5, 18.5, 4.0]
     assert second.what["output"]["copied"] == "Debt of Acme fell."

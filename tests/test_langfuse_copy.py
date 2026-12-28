@@ -335,6 +335,16 @@ def replies(tmp_path):
     return write
 
 
+def test_a_second_look_is_copied_with_the_answer(replies):
+    file, client = replies(), FakeLangfuse()
+    saved, look = json.loads(file.read_text()), {"copied": "Debt fell.", "judged": "Debt fell.", "chance": 0.9, "problem": None}
+    saved["answers"][0]["second_look"] = look
+    file.write_text(json.dumps(saved))
+    copy_run(client, file, QUESTIONS, label="Final")
+    outputs = {r.item.id: r.output for r in client.experiments[0].results}
+    assert outputs["staff"]["second_look"] == look and "second_look" not in outputs["growth"]
+
+
 def test_answers_are_copied_as_one_experiment(replies):
     client = FakeLangfuse()
     assert set(copy_run(client, replies(), QUESTIONS, label="Final")) == {"answers"}

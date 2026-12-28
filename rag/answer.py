@@ -24,10 +24,10 @@ REPLY = 400  # of those, kept for the answer
 PASSAGES = 3
 EACH_REPORT = 2  # for a comparison
 # The re-ranker's score for the best passage. Below this, the question has nothing to do with the reports. It is one point
-# under the lowest of the 43 practice questions that the reports answer (-8.4). Unrelated ones scored -9.3 to -11.2, so the
+# under the lowest of the 43 practice questions that the reports answer (-8.36). Unrelated ones scored -9.3 to -11.2, so the
 # nearest of them can reach Qwen, which can still refuse it.
 # It can't show that an answer is missing: most practice questions without one scored higher than many with one.
-CLOSE_ENOUGH = -9.4
+CLOSE_ENOUGH = -9.36
 SAMPLING = Sampling(temperature=0, top_p=1, top_k=0)  # always the likeliest word, so that a run can be repeated
 
 REFUSAL = "The reports don't say."
@@ -171,8 +171,14 @@ def _has_no_words(reply: str) -> bool:
     return not re.search(r"\w", _plain(reply))
 
 
+def _says_more(refusal: str) -> bool:
+    """Whether a refusal has a second sentence, which the second look must not replace. It may hold the answer."""
+    return bool(re.search(r"[.!?]\s", _plain(refusal)))
+
+
 def _may_be_refusal(so_far: str, question: str) -> bool:
     """Whether a reply that is still being written could turn out to be a refusal, and so be replaced."""
+    so_far = re.sub(r"(?:\d[\d.,-]*|[\[【][^\]】]*)$", "", so_far)  # half a figure or citation, because Qwen writes one digit at a time
     words = _plain(so_far).lower().split()
     if not re.search(r"[^\W\d_]", " ".join(words)):  # perhaps only the start of a citation
         return True
@@ -271,11 +277,11 @@ class Assistant:
         text = REFUSAL if refused and (no_words or PLAIN.fullmatch(_plain(reply))) else _without_wrong_citations(reply, kept).strip()
         checks, stats = check(reply, kept), measure(asked, first, last, len(pieces), report)
         second, looking = None, time.monotonic()
-        if refused:
+        if refused and not _says_more(reply):
             second, better = look_again(self.client, question, messages, reply, kept, SAMPLING)
             if better:
                 refused, text, checks = False, better, check(better, kept)
-        elif not shown:
+        elif not refused and not shown:
             shown = time.monotonic()
             yield reply
         now = time.monotonic()
