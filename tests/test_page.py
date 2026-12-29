@@ -70,7 +70,7 @@ def test_passages_are_drawn_once_so_that_an_opened_one_stays_open(make):
 def test_the_trace_comes_with_the_finished_answer(make):
     *before, last = ask(make)
     assert not before[0]["trace_box"]["visible"] and last["trace_box"]["visible"]
-    assert "Closest passages" in value(last["trace"]) and "High [" in value(last["answer"])
+    assert "Closest passages" in value(last["trace"]) and 'href="/reports/' in value(last["answer"])
 
 
 def test_a_mistake_leaves_the_last_answer_on_the_screen(make):

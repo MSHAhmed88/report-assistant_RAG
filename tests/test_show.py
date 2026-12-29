@@ -48,8 +48,12 @@ def test_a_citation_opens_its_page():
     view = answered("Debt fell [1], and sales rose [1, 2]. Costs [9].", [source(1), source(2, report=OLDER, page=7)])
     shown = show.answer(view, "Did debt fall?")
     link = '<a class="cite" href="/reports/3.pdf#page=38" target="_blank" rel="noopener" title="Acme 2025, page 38">1</a>'
-    assert f"Debt fell [{link}], and sales rose [{link}, " in shown
-    assert 'href="/reports/4.pdf#page=7"' in shown and "Costs [9]." in shown
+    assert f'Debt fell <span class="cites">[{link}]</span>, and sales rose <span class="cites">[{link}, ' in shown
+    assert 'href="/reports/4.pdf#page=7"' in shown and 'Costs <span class="cites">[9]</span>.' in shown
+
+
+def test_the_brackets_of_a_citation_stay_on_one_line():
+    assert '<span class="cites">[<a' in show.answer(answered(), "Q?") and "]</span>." in show.answer(answered(), "Q?")
 
 
 def test_a_citation_works_while_the_answer_is_being_written():

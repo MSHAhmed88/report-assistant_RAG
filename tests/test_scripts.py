@@ -24,7 +24,11 @@ def home(tmp_path):
 
 
 def ask(home, *words):
-    done = subprocess.run(["bash", "scripts/ask.sh", *words], cwd=FOLDER.parent, capture_output=True, text=True, timeout=50,
+    return run(home, "scripts/ask.sh", *words)
+
+
+def run(home, script, *words):
+    done = subprocess.run(["bash", script, *words], cwd=FOLDER.parent, capture_output=True, text=True, timeout=50,
                           env={**os.environ, "HOME": str(home), "PATH": f"{home / 'bin'}:{os.environ['PATH']}"})
     return done, (home / "calls").read_text().splitlines()
 
@@ -52,3 +56,22 @@ def test_it_stops_if_qwen_never_gets_ready(home):
     assert done.returncode == 1
     assert "took too long" in done.stdout
     assert sum(call.startswith("python") for call in calls) == 1  # only the check
+
+
+def test_the_app_uses_a_qwen_that_is_running(home):
+    done, calls = run(home, "scripts/start_app.sh")
+    assert done.returncode == 0 and [call.split()[0] for call in calls] == ["curl", "python"]
+    assert calls[1] == "python -m rag.server"
+
+
+def test_the_app_starts_qwen_if_needed_and_stops_it_afterwards(home):
+    # Ready from the third time of asking
+    (home / "ready").unlink()
+    curl = home / "bin" / "curl"
+    curl.write_text(curl.read_text().replace(f"test -e {home}/ready", f'test "$(grep -c ^curl {home}/calls)" -ge 3'))
+    server = home / "llama.cpp" / "build" / "bin" / "llama-server"
+    server.write_text(server.read_text().replace("exec /bin/sleep 60", f"echo $$ > {home}/pid\nexec /bin/sleep 60"))
+    done, calls = run(home, "scripts/start_app.sh")
+    assert done.returncode == 0 and "Starting Qwen..." in done.stdout and calls[-1] == "python -m rag.server"
+    with pytest.raises(ProcessLookupError):
+        os.kill(int((home / "pid").read_text()), 0)
