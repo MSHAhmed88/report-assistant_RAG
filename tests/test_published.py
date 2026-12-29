@@ -1,6 +1,6 @@
 """Every score on the public pages must be the one in the published results."""
 import json
-from statistics import median
+from statistics import mean, median
 
 import pytest
 
@@ -45,6 +45,35 @@ def test_scores_in_the_readme():
     for name, version, method in steps:
         [row] = rows(README, name)
         assert row[1:] == scores(RUNS[version], method)[:2], name
+
+
+def common_measures(method):
+    """The final search by the usual names, each as it is written on the page."""
+    right = {q.id: {(e.report, page) for e in q.expected for page in e.pages} for q in load_questions(split="test")}
+    answers = [a for a in json.loads((PUBLISHED / "search.json").read_text())["answers"] if a["method"] == method]
+    shown = {}
+    for kind, name in (("single", "one report"), ("comparison", "comparisons")):
+        lists = [(right[a["id"]], [(hit["report"], hit["page"]) for hit in a["hits"]]) for a in answers if a["kind"] == kind]
+        hits = [page in pages for pages, given in lists for page in given]
+        shown[f"Recall, {name}"] = percent(mean(len(pages & set(given)) / len(pages) for pages, given in lists))
+        shown[f"Precision, {name}"] = f"{sum(hits)} of {len(hits)} ({percent(mean(hits))})"
+        if kind == "single":
+            for k in (1, 3):
+                found = [not pages.isdisjoint(given[:k]) for pages, given in lists]
+                shown[f"Hit rate@{k}, {name}"] = f"{sum(found)} of {len(found)} ({percent(mean(found))})"
+            first = [next((1 / place for place, page in enumerate(given, 1) if page in pages), 0) for pages, given in lists]
+            shown[f"MRR@3, {name}"] = f"{mean(first):.2f}"
+    return shown
+
+
+def percent(share):
+    return f"{share * 100 + 1e-9:.0f}%"  # adding a tiny amount rounds 62.5% up, as people expect
+
+
+def test_the_search_by_the_usual_names():
+    for column, method in enumerate(("keyword", "reranked"), start=1):
+        for name, score in common_measures(method).items():
+            assert rows(RESULTS_PAGE, name)[0][column] == score, (method, name)
 
 
 @pytest.mark.parametrize("file", RUNS.values())
@@ -96,6 +125,14 @@ def test_the_slowest_first_words():
             [row] = rows(RESULTS_PAGE, f"Slowest first word, {name}")
             slowest = max(a["seconds"]["first_word"] or 0 for a in answers_of(file) if len(a["reports"]) == count)
             assert row[column] == f"{slowest:.1f}", (file, name)
+
+
+def test_the_typical_times():
+    for column, file in enumerate(("answers", "answers-new-questions"), start=1):
+        for step, name in (("first_word", "First word"), ("total", "Whole answer")):
+            for kind, count in (("one report", 1), ("two reports", 2)):
+                times = [a["seconds"][step] for a in answers_of(file) if len(a["reports"]) == count and a["seconds"][step] is not None]
+                assert rows(RESULTS_PAGE, f"{name}, {kind}")[0][column] == f"{median(times):.1f}", (file, name, kind)
 
 
 def test_the_causes_of_the_misses_add_up():

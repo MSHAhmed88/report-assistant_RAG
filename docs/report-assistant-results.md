@@ -32,6 +32,17 @@ Qwen3.5-2B, a small language model, writes each answer from the passages that th
 - **How the marks were compared.** As first marked, both versions had 21 correct. Three answers had been marked "yes" for the first version and "partly" for the final
   one, though they were word for word the same. After a second check they count as "partly" in both. Marked alike either way, the final version gains 3.
 
+The slowest times are in the table above. These are the typical ones (the median), in seconds. "Whole answer" includes the refusals:
+
+| Typical time | Final version, 50 questions | Final version, 25 new questions |
+|---|---|---|
+| First word, one report | 24.2 | 24.5 |
+| First word, two reports | 29.2 | 33.6 |
+| Whole answer, one report | 24.4 | 25.5 |
+| Whole answer, two reports | 31.7 | 35.0 |
+
+No question costs anything in AI fees, because every model runs on the PC. The electricity was not measured.
+
 Comparing two reports is much harder for it than answering from one:
 
 | Correct, by kind of question | First version, 50 questions | Final version, same 50 | Final version, 25 new questions |
@@ -180,6 +191,27 @@ Only the reports a question is about are searched, as when a user ticks them on 
    that the version before it had found. It takes about four times as long, but is well within the limit.
 
 Both changes were tried on separate practice questions first. The rule for accepting the re-ranker was written down before its score on the 50 was seen.
+
+## The same results by their usual names
+
+These were worked out afterwards from the same published results, for readers who know the common measures. They set no targets and changed no decisions.
+
+| Measure | Keyword search alone | Final search |
+|---|---|---|
+| Hit rate@1, one report | 12 of 30 (40%) | **21 of 30 (70%)** |
+| Hit rate@3, one report | 17 of 30 (57%) | **25 of 30 (83%)** |
+| Recall, one report | 48% | **77%** |
+| Precision, one report | 27 of 90 (30%) | **39 of 90 (43%)** |
+| MRR@3, one report | 0.48 | **0.76** |
+| Recall, comparisons | 63% | **82%** |
+| Precision, comparisons | 15 of 40 (38%) | **22 of 40 (55%)** |
+
+- **Hit rate@k:** how often at least one of the first k passages is from a page that answers the question.
+- **Recall:** the share of the listed pages that were found, averaged over the questions. One page is enough to answer, so the hit rate matters more here.
+- **Precision:** the share of the returned passages that are from a listed page. For 20 of the 30 questions only one page is listed, so it can't get near 100%.
+  A passage counts even if the answer is elsewhere on its page.
+- **MRR** (mean reciprocal rank): 1 if the first passage is right, a half if the second is, a third for the third, and 0 if none is, averaged over the questions.
+- A question about one report gets 3 passages. A comparison gets 4, 2 from each report.
 
 ## The questions it still misses
 
