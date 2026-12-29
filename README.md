@@ -31,7 +31,7 @@ Its answers are usually backed by the page they cite, but it still refuses too m
 | **With a re-ranker** | **25** | **8** |
 | Target | 26 | 7 |
 
-On the page, the passages appear in about a second. The first word of an answer usually takes 20 to 30 seconds for one report and 30 to 40 for two. [The full results](docs/report-assistant-results.md) explain
+On the page, the passages usually appear in 1 to 2 seconds. The first word of an answer usually takes 20 to 35 seconds for one report and 30 to 45 for two. [The full results](docs/report-assistant-results.md) explain
 each step, the causes of the misses and the limits of a test this small.
 
 ## How it works
@@ -158,6 +158,10 @@ that have an answer, that is 45% and 53%.
 the search brought a passage about suppliers and data security, so Qwen never saw pages 15 and 18, which have the answer.
 
 ![Langfuse showing the passages that Qwen was given for this question](docs/images/langfuse-trace.png)
+
+**A wrong figure that no check caught.** Asked on the page how Azure's revenue growth changed, the app said it went from 21% in 2025 to 41% in 2026. The 41% is right, but Azure grew 34% in 2025.
+The search had found the right passage. It says that Intelligent Cloud, the division Azure belongs to, grew 21%, and two sentences later that Azure grew 34%. Qwen took the wrong one.
+The app checks that every figure is somewhere in the passages, and 21% is, so it gave no warning. Opening the cited page shows the mistake, which is why every answer links to its page.
 
 ## More
 

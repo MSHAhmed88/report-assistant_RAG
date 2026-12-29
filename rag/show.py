@@ -41,11 +41,11 @@ def answer(view: View, question: str) -> str:
         parts.append('<div class="answer">' + "".join(f"<p>{_with_links(line, sources)}</p>" for line in view.text.splitlines() if line.strip()) + "</div>")
     elif view.busy and view.sources:
         passages = "1 passage" if len(view.sources) == 1 else f"{len(view.sources)} passages"
-        usual = "30 to 40 seconds" if len(view.searched) == 2 else "20 to 30 seconds"
+        usual = "30 to 45 seconds" if len(view.searched) == 2 else "20 to 35 seconds"
         longer = " It may first finish reading the question you stopped, which can add 25 seconds." if view.after_stop else ""
         parts.append(f'<p class="reading">Qwen is reading {passages}. Its first words usually take {usual}.{longer}</p>')
     if done:
-        parts += [f'<p class="warning">{safe(warning)}</p>' for warning in _warnings(done)]
+        parts += [f'<p class="warning">{safe(warning)}</p>' for warning in _warnings(done, view.searched)]
         cited = [source for source in done.sources if source.number in done.checks.cited]
         if cited and not done.refused_by:
             parts.append('<div class="evidence"><h3>Evidence</h3><ul>' + "".join(
@@ -122,7 +122,7 @@ def _shortened(text: str) -> str:
             f'<span class="less">Show less</span></summary><p>{safe(text)}</p></details>')
 
 
-def _warnings(done: Answer) -> list[str]:
+def _warnings(done: Answer, searched: list[Report]) -> list[str]:
     warnings = []
     if done.refused_by == "qwen":
         warnings.append("Qwen found no answer in the passages. It sometimes misses one, so look at the passages below.")
@@ -136,6 +136,11 @@ def _warnings(done: Answer) -> list[str]:
                         f"There was no room for passages {numbers}, so Qwen didn't read them.")
     if not done.checks.cited and not done.refused_by:
         warnings.append("This answer names no passage, so check it against the ones below.")
+    cited = {source.report.id for source in done.sources if source.number in done.checks.cited}
+    if len(searched) == 2 and len(cited) == 1 and not done.refused_by and not done.unfinished:
+        [used], [missing] = ([_name(report) for report in searched if (report.id in cited) == wanted] for wanted in (True, False))
+        there = f" The passages from {missing} are below." if any(_name(source.report) == missing for source in done.sources) else ""
+        warnings.append(f"This answer only cites {used}.{there}")
     return warnings
 
 

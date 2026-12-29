@@ -179,8 +179,9 @@ The user chooses the companies and approves the test questions, because they wil
 2. One report, or two to compare. Nothing else has been tested.
 3. Removing a report also deletes its copies in Langfuse, if the key allows it. Otherwise the page says that they remain.
 4. Requests from other websites, or under another host name, are refused, because a browser runs those sites on this PC too.
-5. Measured on the page: passages in 0.6 to 1.2 seconds, first word in 21 to 29 seconds for one report and 32 to 38 for two, and the same answers, word for word, to 10 practice questions as from the command line.
-   The very first question after adding six reports took 43 seconds. The app then used less memory after a change, so that Qwen stays loaded.
+5. The page gave the same answers, word for word, to 10 practice questions as the command line did. Over the first 20 questions asked on it, the passages took 0.5 to 4.8 seconds,
+   and the first word 21 to 43 seconds for one report and 32 to 45 for two.
+6. The page says when a comparison cites only one of its two reports.
 
 ## Left to the builder
 

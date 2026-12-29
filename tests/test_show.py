@@ -83,9 +83,9 @@ def test_a_long_passage_starts_shortened_and_can_be_opened():
 def test_waiting_says_how_long_it_usually_takes():
     assert "Searching Acme 2025" in plain(show.answer(View([ACME], busy=True), "Q?"))
     one = plain(show.answer(View([ACME], [source(1), source(2), source(3)], busy=True), "Q?"))
-    assert "Qwen is reading 3 passages" in one and "20 to 30 seconds" in one
+    assert "Qwen is reading 3 passages" in one and "20 to 35 seconds" in one
     two = plain(show.answer(View([OLDER, ACME], [source(1), source(2)], busy=True), "Q?"))
-    assert "30 to 40 seconds" in two
+    assert "30 to 45 seconds" in two
 
 
 def test_waiting_after_a_stop_may_take_longer():
@@ -107,6 +107,24 @@ def test_the_answer_names_what_was_asked_and_searched():
     ({"checks": Checks([], [], [])}, "This answer names no passage, so check it against the ones below.")])
 def test_the_answer_warns_about(changes, warning):
     assert warning in plain(show.answer(answered(**changes), "Q?")) and warning not in plain(show.answer(answered(), "Q?"))
+
+
+BOTH = {"sources": [source(1), source(2, report=OLDER)], "searched": (OLDER, ACME)}
+
+
+def test_a_comparison_that_uses_one_report_says_so():
+    assert "This answer only cites Acme 2025. The passages from Acme 2024 are below." in plain(show.answer(answered(**BOTH), "Q?"))
+
+
+@pytest.mark.parametrize("changes", [
+    {**BOTH, "checks": Checks([1, 2], [], [])},
+    {},  # only one report was asked about
+    {**BOTH, "checks": Checks([], [], [])},  # this has a warning of its own
+    {**BOTH, "refused_by": "qwen"},
+    {**BOTH, "unfinished": "It was stopped."},  # it might have come to the other report
+])
+def test_other_answers_do_not_say_so(changes):
+    assert "only cites" not in show.answer(answered(**changes), "Q?")
 
 
 @pytest.mark.parametrize("refused_by, text, why", [

@@ -122,6 +122,17 @@ This was tried once, on the version just before the final one, and checked again
 Two rare faults in the second look were fixed afterwards. A quote could lose the "not" before "Mr." or "Dr.", and a refusal that mentioned "U.S." got no second look.
 All 128 refusals and 54 second looks saved from the tests and practice runs were put through the old and new code. None came out differently, so the scores stand.
 
+## Seen while using the page
+
+These come from everyday use, not from the test, so they don't change the scores.
+
+- **A wrong figure.** Asked how Azure's revenue growth changed from 2025 to 2026, Qwen answered 21% to 41%. The right figures are 34% and 41%. The 21% is the growth of Intelligent Cloud, the division Azure
+  belongs to, and it stands two sentences before the 34% in the same passage. The check on figures only asks whether a number is in the passages, so it can't notice this.
+- **Half a comparison.** Asked how Xbox revenue changed over the same two years, Qwen gave only the 7% fall in 2026, although it also had the passage about 2025. The page now says when a comparison
+  cites only one of its two reports.
+- **Slower than in the tests.** Over the first 20 questions asked on the page, the passages took 0.5 to 4.8 seconds. The first word took 21 to 37 seconds for one report, apart from 43 for the very first question,
+  and 32 to 45 for two. So the targets of 2 seconds for the passages and 35 for the first word about one report are sometimes missed. The 45 for two reports was only just met.
+
 # Part 2: the search
 
 How often does the search find the right page? This part measures only the search, before Qwen is asked.
