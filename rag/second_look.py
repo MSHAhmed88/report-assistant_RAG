@@ -28,7 +28,9 @@ LONGEST = 600  # characters. More is a table, or a passage without full stops
 LONGEST_START = 200  # characters before the copied words. More is a table or headings, not the start of the sentence
 
 NEGATIVE = re.compile(r"\b(?:not|no|never|neither|nor|none|without|unless|if|cannot)\b|n['’]t\b", re.IGNORECASE)
-SENTENCE_END = re.compile(r"(?:(?<!\bU\.S)(?<!\bU\.K)(?<!\bInc)(?<!\bCorp)(?<!\bCo)(?<!\bLtd)(?<!\bNo)(?<!\bv)[.!?][\"”’)\]]*|•)\s+(?=[\"“(•]?[A-Z0-9])")
+SENTENCE_END = re.compile(
+    r"(?:(?<!\bU\.S)(?<!\bU\.K)(?<!\bInc)(?<!\bCorp)(?<!\bCo)(?<!\bLtd)"
+    r"(?<!\bNo)(?<!\bv)(?<!\bMr)(?<!\bMrs)(?<!\bMs)(?<!\bDr)[.!?][\"”’)\]]*|•)\s+(?=[\"“(•]?[A-Z0-9])")
 
 
 @dataclass(frozen=True)

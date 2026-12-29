@@ -6,7 +6,7 @@ from evals.questions import Question
 from evals.retrieval import find as find_for_evaluation
 from rag import answer as answer_module
 from rag.answer import (CONTEXT, REFUSAL, REPLY, Answer, Assistant, Source, build_messages, check, find, fit, is_refusal,
-                        names_no_topic)
+                        names_no_topic, _says_more)
 from rag.index import ReportIndex
 from rag.ingest import ReportError
 from rag.keywords import Hit, Report
@@ -351,6 +351,20 @@ DENIAL = "We do not believe, having taken advice " + "from counsel in many place
     ("Costs rose. We employed 45,000 people at the end of", "We employed 45,000 people", "We employed 45,000 people at the end of …")])
 def test_a_quote_is_whole_or_shows_where_it_was_cut(passage, copied, shown):
     assert sentence_in(passage, copied) == shown
+
+
+@pytest.mark.parametrize("title", ["Mr.", "Mrs.", "Ms.", "Dr."])
+def test_a_quote_keeps_the_not_before_a_title(title):
+    passage = f"The board did not ask {title} Smith to stay as chairman for another year."
+    assert sentence_in(passage, "Smith to stay as chairman for another year") == passage
+
+
+def test_an_abbreviation_is_not_a_second_sentence():
+    assert not _says_more("The reports don't say how many U.S. staff there are.")
+    assert not _says_more("The reports don't say how many U.K. staff there are.")
+    assert not _says_more("The reports don't say what the U.S. Government bought.")
+    assert _says_more("The reports don't say how many work in the U.S. The total is on page 4.")
+    assert _says_more("The reports don't say. Costs rose.")
 
 
 LONG = "Costs rose. Our sales\nwere $1,400 million (up 12%), [see 2]. Then " + "word " * 200 + "end."

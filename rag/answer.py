@@ -68,6 +68,8 @@ PLAIN = re.compile(r"the reports? (?:do not|don't|does not|doesn't) say\.?", re.
 # Signs that a reply goes on to say something after all
 BUT = re.compile(r"\b(?:but|however|although|though|while|whereas|yet|except|instead)\b", re.IGNORECASE)
 YEAR_OR_FORM = re.compile(r"\b(?:(?:19|20)\d\d|10-[KQ])\b")
+# "the U.S. Government" is still the same sentence, but "in the U.S. The total" is not
+NEXT_SENTENCE = re.compile(r"(?<!\bU\.S)(?<!\bU\.K)[.!?]\s|\bU\.[SK]\.\s(?:The|This|These|It|They|In|However)\b")
 REFUSAL_STARTS = ("the", "these", "this", "neither")  # the same words as at the start of NOT_SAID
 HELD_WORDS = 10  # enough for NOT_SAID to recognise a refusal
 
@@ -173,7 +175,7 @@ def _has_no_words(reply: str) -> bool:
 
 def _says_more(refusal: str) -> bool:
     """Whether a refusal has a second sentence, which the second look must not replace. It may hold the answer."""
-    return bool(re.search(r"[.!?]\s", _plain(refusal)))
+    return bool(NEXT_SENTENCE.search(_plain(refusal)))
 
 
 def _may_be_refusal(so_far: str, question: str) -> bool:
