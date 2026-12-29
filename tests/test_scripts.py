@@ -75,3 +75,11 @@ def test_the_app_starts_qwen_if_needed_and_stops_it_afterwards(home):
     assert done.returncode == 0 and "Starting Qwen..." in done.stdout and calls[-1] == "python -m rag.server"
     with pytest.raises(ProcessLookupError):
         os.kill(int((home / "pid").read_text()), 0)
+
+
+def test_the_app_gives_back_the_memory_it_has_finished_with(home):
+    """Otherwise it keeps about 300 MB after reading a report, and that pushes Qwen out of memory."""
+    python = home / "report-env" / "bin" / "python"
+    python.write_text(f'#!/bin/bash\necho "python limit=$MALLOC_MMAP_THRESHOLD_" >> {home}/calls\n')
+    _, calls = run(home, "scripts/start_app.sh")
+    assert calls[-1] == "python limit=1048576"

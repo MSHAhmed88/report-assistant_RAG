@@ -56,6 +56,10 @@ def test_the_brackets_of_a_citation_stay_on_one_line():
     assert '<span class="cites">[<a' in show.answer(answered(), "Q?") and "]</span>." in show.answer(answered(), "Q?")
 
 
+def test_a_citation_with_a_zero_in_front_still_opens():
+    assert ">1</a>]" in show.answer(answered("Debt fell [01].", [source(1)]), "Q?")
+
+
 def test_a_citation_works_while_the_answer_is_being_written():
     assert 'href="/reports/3.pdf#page=38"' in show.answer(View([ACME], [source(1)], "Debt fell [1]", busy=True), "Did debt fall?")
 

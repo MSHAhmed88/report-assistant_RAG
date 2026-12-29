@@ -16,11 +16,12 @@ def count_tokens(messages):
 
 class FakeQwen:
     def __init__(self, port=0, words=("Hello", " from", " fake", " Qwen."), delay=0.0,
-                 first_delay=0.0, mode="ok", finish="stop", later=None, yes=0.0):
+                 first_delay=0.0, mode="ok", finish="stop", later=None, yes=0.0, busy=0.0):
         self.words, self.delay, self.first_delay, self.mode = words, delay, first_delay, mode
         self.finish = finish
         self.later = later  # the words of every reply after the first, if they differ
         self.yes = yes  # how likely "yes" is when only the odds are asked for. None: neither word is likely
+        self.busy = busy  # seconds before it even begins to answer, as when it is still reading another question
         self.requests = []
         fake = self
 
@@ -55,6 +56,7 @@ class FakeQwen:
                 if self.path.endswith("/input_tokens"):
                     return self._json(200, {"input_tokens": count_tokens(json.loads(body)["messages"])})
                 fake.requests.append(json.loads(body))
+                time.sleep(fake.busy)
                 if fake.requests[-1].get("logprobs"):
                     odds = {"The": 1.0} if fake.yes is None else {"Yes": fake.yes * 0.75, "yes": fake.yes * 0.25, "No": 1 - fake.yes}
                     likely = [{"token": word, "logprob": math.log(chance)} for word, chance in odds.items() if chance]

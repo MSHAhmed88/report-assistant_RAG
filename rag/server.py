@@ -31,6 +31,7 @@ ADDRESS = f"http://localhost:{PORT}"
 # In Ubuntu, not in the project's folder, because saving is several seconds slower on the Windows drive
 DATA = "~/report-assistant-data"
 LARGEST_PDF = "100mb"
+UPLOADS = ".report-assistant-uploads"  # emptied at every start, so its name must not be one that the user might have
 
 
 class SamePageOnly:
@@ -54,6 +55,20 @@ class Server(uvicorn.Server):
         await super().startup(sockets)
         if self.started:  # only now can a browser reach it
             print(f"Report Assistant is ready. Open {ADDRESS}\nTo close it, press Ctrl+C here.", flush=True)
+
+    async def shutdown(self, sockets: list[socket.socket] | None = None) -> None:
+        print("Closing...", flush=True)
+        # Any tab that is still open is cut off, and each one would be reported here as if the app had crashed
+        logging.getLogger("uvicorn.error").setLevel(logging.CRITICAL)
+        await super().shutdown(sockets)
+
+
+def serve(server: FastAPI, port: int) -> None:
+    try:
+        # Without the limit, closing would wait for every browser tab that is still open
+        Server(uvicorn.Config(server, host=HOST, port=port, log_level="warning", timeout_graceful_shutdown=2)).run()
+    except KeyboardInterrupt:
+        pass  # Ctrl+C is how it is meant to be closed
 
 
 def build_server(app: ReportApp, copies_sent: bool) -> FastAPI:
@@ -103,7 +118,7 @@ def check_port(port: int) -> None:
 
 
 def open_app(folder: Path, langfuse: Langfuse | None, embedder, reranker) -> ReportApp:
-    uploads = folder / "uploads"  # the page's own copies of added PDFs. Any that are left were never added
+    uploads = folder / UPLOADS  # the page's own copies of added PDFs. Any that are left were never added
     shutil.rmtree(uploads, ignore_errors=True)
     uploads.mkdir(parents=True)
     os.environ["GRADIO_TEMP_DIR"] = str(uploads)
@@ -129,9 +144,7 @@ def main() -> None:
     except ReportError as error:
         raise SystemExit(str(error)) from None
     with held:
-        # Without the limit, closing would wait for every browser tab that is still open
-        Server(uvicorn.Config(build_server(app, langfuse is not None), host=HOST, port=PORT, log_level="warning",
-                              timeout_graceful_shutdown=2)).run()
+        serve(build_server(app, langfuse is not None), PORT)
 
 
 if __name__ == "__main__":

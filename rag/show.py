@@ -99,12 +99,13 @@ def _place(report: Report, hit: Hit) -> str:
 
 
 def _with_links(text: str, sources: list[Source]) -> str:
-    given = {str(source.number): source for source in sources}
+    given = {source.number: source for source in sources}
 
     def linked(citation: re.Match) -> str:
         # Each number of a passage that Qwen was given, but not the 38 in "[1, page 38]"
         parts = re.split(r"(pages?\s*\d+|\d+)", citation[0], flags=re.IGNORECASE)
-        return '<span class="cites">' + "".join(link(given[part]) if part in given else safe(part) for part in parts) + "</span>"
+        return '<span class="cites">' + "".join(
+            link(given[int(part)]) if part.isdecimal() and int(part) in given else safe(part) for part in parts) + "</span>"
 
     shown, end = [], 0
     for citation in CITATION.finditer(text):

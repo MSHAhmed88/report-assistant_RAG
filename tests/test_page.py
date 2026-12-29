@@ -1,3 +1,4 @@
+import gradio as gr
 import pytest
 
 from rag.app import ReportApp, StoppableClient
@@ -45,6 +46,35 @@ def test_asking_adding_and_removing_take_turns_but_stop_does_not_wait(make):
     events = {event.fn.__name__: event for event in build_page(page.app, False).fns.values() if event.fn}
     assert {events[name].concurrency_id for name in ("ask", "add", "remove")} == {"qwen"}
     assert not events["stop"].queue
+
+
+def test_enter_and_the_button_cannot_ask_twice(make):
+    page, _ = make()
+    asking = [event for event in build_page(page.app, False).fns.values() if event.fn and event.fn.__name__ == "ask"]
+    assert len(asking) == 1 and len(asking[0].targets) == 2 and asking[0].trigger_mode == "once"
+
+
+@pytest.mark.parametrize("name, note", [("ask", "notice"), ("add", "add_note"), ("remove", "remove_note")])
+def test_whatever_has_to_wait_says_so(make, name, note):
+    page, ids = make()
+    built = build_page(page.app, False)
+    [says] = [event for event in built.fns.values() if event.fn and event.fn.__name__ == f"{name}_waits"]
+    assert not says.queue  # or it would have to wait as well
+    assert getattr(page, f"{name}_waits")() == {note: gr.skip()}  # nothing is going on
+    asking = page.ask(QUESTION, ids)
+    next(asking)
+    assert "Waiting for an answer to finish" in value(getattr(page, f"{name}_waits")()[note])
+    asking.close()  # as when its tab is closed
+    assert getattr(page, f"{name}_waits")() == {note: gr.skip()}
+
+
+def test_waiting_for_a_report_to_be_read(make, tmp_path):
+    page, _ = make(reports=())
+    adding = page.add(str(make_pdf(tmp_path / "new.pdf", PAGES)), "Acme", "2025", [])
+    next(adding)
+    assert "Waiting for a report to be read" in value(page.ask_waits()["notice"])
+    list(adding)
+    assert page.ask_waits() == {"notice": gr.skip()}
 
 
 @pytest.mark.parametrize("sent, words", [(True, "are copied to Langfuse"), (False, "Everything stays on this PC")])

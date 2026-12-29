@@ -1,3 +1,4 @@
+import sqlite3
 import threading
 import time
 from datetime import date
@@ -111,6 +112,18 @@ def test_a_full_disk_is_explained(tmp_path, monkeypatch):
     assert app.reports() == []
 
 
+def test_an_unexpected_problem_is_explained(tmp_path, monkeypatch):
+    """SQLite, ChromaDB and the small models each have their own errors, and none of them is an OSError."""
+    app = make(tmp_path)
+
+    def full(*_):
+        raise sqlite3.OperationalError("database or disk is full")
+    monkeypatch.setattr(app.index.passages, "add", full)
+    with pytest.raises(ReportError, match="^The report could not be added. The details are in the window where the app was started.$"):
+        app.add(pdf(tmp_path), "Acme", "2025")
+    assert app.reports() == []
+
+
 # ---------- removing ----------
 
 def test_removing_returns_before_langfuse_answers(tmp_path):
@@ -137,6 +150,24 @@ def test_a_failed_removal_is_shown(tmp_path, monkeypatch):
     app.remove(acme.id)
     wait_until(lambda: "Acme 2025 could not be removed: Input/output error" in app.status())
     assert app.reports() == [acme]
+
+
+def test_a_problem_stays_until_the_next_removal(tmp_path, monkeypatch):
+    app = make(tmp_path)
+    app.add(pdf(tmp_path), "Acme", "2025")
+    [acme] = app.reports()
+    remove = app.assistant.remove
+
+    def broken(*_):
+        raise OSError(5, "Input/output error")
+    monkeypatch.setattr(app.assistant, "remove", broken)
+    app.remove(acme.id)
+    wait_until(lambda: "could not be removed" in app.status())
+    app._in_background(lambda: None).join()  # other work, with nothing to say
+    assert "could not be removed" in app.status()
+    monkeypatch.setattr(app.assistant, "remove", remove)
+    app.remove(acme.id)
+    assert app.reports() == [] and "could not be removed" not in app.status()
 
 
 def test_removing_a_report_that_has_gone_does_nothing(tmp_path):
@@ -252,6 +283,14 @@ def test_stop_before_the_first_word(ready):
         last, waited = stop_when(app, app.ask(QUESTION, [newer]), lambda view: view.sources)
     assert waited < 2 and last.notice == "Stopped." and len(last.sources) == 3
     assert not last.busy and last.answer is None
+
+
+def test_stop_while_qwen_is_busy_with_something_else(ready):
+    """It then sends nothing at all, not even the start of a reply."""
+    with FakeQwen(words=("High [1].",), busy=4) as qwen:
+        app, [_, newer] = ready(qwen)
+        last, waited = stop_when(app, app.ask(QUESTION, [newer]), lambda view: view.sources)
+        assert waited < 2 and last.notice == "Stopped." and last.sources and not last.busy
 
 
 def test_stop_part_way_keeps_the_words_so_far(ready):

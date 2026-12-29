@@ -7,4 +7,6 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 source scripts/qwen_if_needed.sh
-~/report-env/bin/python -m rag.server
+# Give memory back as soon as it isn't needed. Otherwise the app keeps about 300 MB more after reading a report, which
+# pushes Qwen out of memory. Adding a report takes about 7 seconds longer this way.
+MALLOC_MMAP_THRESHOLD_=1048576 ~/report-env/bin/python -m rag.server

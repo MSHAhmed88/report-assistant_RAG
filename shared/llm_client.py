@@ -94,12 +94,15 @@ class LLMClient:
         total = sum(chances.values())
         return chances["yes"] / total if total else 0.0
 
+    def _post(self, url: str, **options) -> requests.Response:
+        return requests.post(url, **options)
+
     @contextmanager
     def _connect(self, path: str, body: dict) -> Iterator[requests.Response]:
         """Send a request, and turn every connection problem into an LLMError."""
         try:
-            with requests.post(f"{self.server_url}{path}", json=body, stream=True,
-                               timeout=(CONNECT_SECONDS, SILENCE_SECONDS)) as response:
+            with self._post(f"{self.server_url}{path}", json=body, stream=True,
+                            timeout=(CONNECT_SECONDS, SILENCE_SECONDS)) as response:
                 self._check(response)
                 yield response
         except requests.ConnectTimeout as e:

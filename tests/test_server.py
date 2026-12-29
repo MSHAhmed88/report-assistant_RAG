@@ -1,6 +1,10 @@
+import signal
 import socket
+import subprocess
+import sys
 
 import pytest
+import requests
 import uvicorn
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
@@ -8,7 +12,7 @@ from fastapi.testclient import TestClient
 from rag.app import ReportApp, StoppableClient
 from rag.index import ReportIndex
 from rag.ingest import ReportError
-from rag.server import ADDRESS, Server, build_server, check_port, lock, open_app
+from rag.server import ADDRESS, UPLOADS, Server, build_server, check_port, lock, open_app
 from rag.traces import Traces
 from tests.fake_embedder import FakeEmbedder
 from tests.fake_reranker import FakeReranker
@@ -105,10 +109,12 @@ def test_a_taken_port_is_explained():
 
 def test_opening_empties_the_uploads_and_keeps_the_reports(tmp_path, monkeypatch):
     monkeypatch.delenv("GRADIO_TEMP_DIR", raising=False)
-    (tmp_path / "uploads" / "abc").mkdir(parents=True)
-    (tmp_path / "uploads" / "abc" / "old.pdf").write_bytes(b"%PDF")
+    for name in (UPLOADS, "uploads"):
+        (tmp_path / name / "abc").mkdir(parents=True)
+        (tmp_path / name / "abc" / "old.pdf").write_bytes(b"%PDF")
     app = open_app(tmp_path, None, FakeEmbedder(), FakeReranker())
-    assert not list((tmp_path / "uploads").rglob("*.pdf"))
+    assert not list((tmp_path / UPLOADS).rglob("*.pdf"))
+    assert (tmp_path / "uploads" / "abc" / "old.pdf").exists()  # the user's own, if they chose a folder that they already use
     app.add(make_pdf(tmp_path / "acme.pdf", PAGES), "Acme", "2025")
     assert [report.company for report in open_app(tmp_path, None, FakeEmbedder(), FakeReranker()).reports()] == ["Acme"]
 
@@ -125,7 +131,39 @@ def test_the_address_is_shown_once_the_page_can_be_opened(monkeypatch):
     said = []
     monkeypatch.setattr("builtins.print", show)
     server.run()
-    assert len(said) == 1 and ADDRESS in said[0]
+    assert len(said) == 2 and ADDRESS in said[0] and said[1] == "Closing..."
+
+
+ENDLESS = """
+import asyncio, sys
+from fastapi import FastAPI
+from fastapi.responses import StreamingResponse
+from rag.server import serve
+app = FastAPI()
+@app.get("/")
+async def words():
+    async def for_ever():
+        while True:
+            yield "word "
+            await asyncio.sleep(0.05)
+    return StreamingResponse(for_ever())
+serve(app, int(sys.argv[1]))
+"""
+
+
+def test_closing_with_a_tab_open_does_not_look_like_a_crash():
+    with socket.create_server(("127.0.0.1", 0)) as spare:
+        port = spare.getsockname()[1]
+    program = subprocess.Popen([sys.executable, "-c", ENDLESS, str(port)], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+    try:
+        assert "ready" in program.stdout.readline() and "Ctrl+C" in program.stdout.readline()
+        with requests.get(f"http://127.0.0.1:{port}/", stream=True, timeout=5) as tab:
+            next(tab.iter_content(5))
+            program.send_signal(signal.SIGINT)  # what Ctrl+C sends
+            said, _ = program.communicate(timeout=15)
+    finally:
+        program.kill()
+    assert program.returncode == 0 and said == "Closing...\n"
 
 
 def test_starting_tidies_up_and_closing_sends_what_is_waiting(app, monkeypatch):

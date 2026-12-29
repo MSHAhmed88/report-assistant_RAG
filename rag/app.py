@@ -3,6 +3,7 @@ without a browser.
 """
 import logging
 import re
+import socket
 import threading
 import time
 from collections.abc import Callable, Iterator
@@ -12,6 +13,9 @@ from datetime import date
 from pathlib import Path
 
 import requests
+from requests.adapters import HTTPAdapter
+from urllib3.connection import HTTPConnection
+from urllib3.connectionpool import HTTPConnectionPool
 
 from rag.answer import Answer, Assistant, Source
 from rag.index import ReportIndex
@@ -21,6 +25,7 @@ from rag.traces import Traces
 from shared.llm_client import LLMClient, LLMError
 
 STOPPED = "Stopped."
+DETAILS = "The details are in the window where the app was started."
 MOST = 2  # one report, or two to compare, because nothing else has been tested
 FIRST_YEAR = 1900
 log = logging.getLogger(__name__)
@@ -34,7 +39,7 @@ class Stopped(LLMError):
 
 
 class StoppableClient(LLMClient):
-    """Can be stopped from another thread, even while Qwen is still reading and has sent nothing.
+    """Can be stopped from another thread, even while Qwen has sent nothing yet.
 
     Hanging up is what makes Qwen stop. It notices only once it has read the whole prompt, so the next question may have to
     wait for that. Reading in smaller batches (-b 128) would shorten the wait, but it changed the wording of 2 answers in 20,
@@ -45,7 +50,7 @@ class StoppableClient(LLMClient):
         super().__init__(server_url)
         self._stopped = threading.Event()
         self._changing = threading.Lock()
-        self._response: requests.Response | None = None  # the reply that is being read
+        self._line: socket.socket | None = None  # the connection to Qwen that is in use
 
     def restart(self) -> None:
         """Forget an earlier stop. Call this before each question."""
@@ -54,12 +59,24 @@ class StoppableClient(LLMClient):
     def stop(self) -> None:
         with self._changing:
             self._stopped.set()
-            if self._response is not None:
+            if self._line is not None:
                 try:
-                    # Not close(), which would wait for the thread that is reading
-                    self._response.raw.shutdown()
-                except (ValueError, RuntimeError, OSError):
+                    # Not close(), which wouldn't wake the thread that is waiting for Qwen
+                    self._line.shutdown(socket.SHUT_RDWR)
+                except OSError:
                     pass  # the reply ended at the same moment
+
+    def _post(self, url: str, **options) -> requests.Response:
+        # requests gives us nothing to hang up on until a reply begins, and while Qwen is busy that can take 25 seconds
+        with requests.Session() as session:
+            session.mount("http://", _Listed(self._opened))
+            return session.post(url, **options)
+
+    def _opened(self, line: socket.socket) -> None:
+        with self._changing:
+            if self._stopped.is_set():
+                raise Stopped
+            self._line = line
 
     @contextmanager
     def _connect(self, path: str, body: dict) -> Iterator[requests.Response]:
@@ -67,10 +84,6 @@ class StoppableClient(LLMClient):
             raise Stopped
         try:
             with super()._connect(path, body) as response:
-                with self._changing:
-                    if self._stopped.is_set():
-                        raise Stopped
-                    self._response = response
                 yield response
         except LLMError as error:
             if self._stopped.is_set():
@@ -78,7 +91,23 @@ class StoppableClient(LLMClient):
             raise
         finally:
             with self._changing:
-                self._response = None
+                self._line = None
+
+
+class _Listed(HTTPAdapter):
+    """Tells opened about each connection it makes, as soon as it is made."""
+
+    def __init__(self, opened: Callable[[socket.socket], None]):
+        super().__init__()
+
+        class Connection(HTTPConnection):
+            def connect(self) -> None:
+                super().connect()
+                opened(self.sock)
+
+        class Pool(HTTPConnectionPool):
+            ConnectionCls = Connection
+        self.poolmanager.pool_classes_by_scheme = {"http": Pool}
 
 
 @dataclass(frozen=True)
@@ -117,8 +146,13 @@ class ReportApp:
             raise ReportError(f"{company} {year} is already here. Remove it first if you want to replace it.")
         try:
             report = self.index.add(pdf, company, int(year))
+        except ReportError:
+            raise
         except OSError as error:
             raise ReportError(f"The report could not be saved: {error.strerror or error}") from error
+        except Exception as error:  # SQLite, ChromaDB and the small models have errors of their own
+            log.exception("Adding a report failed")
+            raise ReportError(f"The report could not be added. {DETAILS}") from error
         empty = report.pages - self.index.passages.pages_with_text(report.id)
         note = f" {empty} of them {'has' if empty == 1 else 'have'} no text that can be searched." if empty else ""
         return f"Added {report.company} {report.year}: {report.pages} pages.{note}"
@@ -128,6 +162,7 @@ class ReportApp:
         report = next((report for report in self.reports() if report.id == report_id), None)
         if report is None:
             return
+        self._message = ""  # about an earlier removal
 
         def work() -> str | None:
             try:
@@ -155,7 +190,7 @@ class ReportApp:
 
     def _in_background(self, work: Callable[[], str | None]) -> threading.Thread:
         def run() -> None:
-            self._message = work() or ""
+            self._message = work() or self._message  # a problem stays until the user has had time to see it
         thread = threading.Thread(target=run, daemon=True)
         thread.start()
         return thread
@@ -193,7 +228,7 @@ class ReportApp:
             yield replace(view, busy=False, notice=str(error))
         except Exception:  # a fault here must not leave the page waiting for ever
             log.exception("A question failed")
-            yield replace(view, busy=False, notice="Something went wrong. The details are in the window where the app was started.")
+            yield replace(view, busy=False, notice=f"Something went wrong. {DETAILS}")
 
     def stop(self) -> None:
         self.client.stop()

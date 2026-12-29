@@ -1,7 +1,8 @@
 """The page: its layout in Gradio, and what each button changes. What the page can do is in app.py, its HTML in show.py."""
 import os
 from collections.abc import Callable, Iterator
-from functools import wraps
+from contextlib import contextmanager
+from functools import partial, wraps
 from inspect import isgeneratorfunction
 from pathlib import Path
 
@@ -27,6 +28,7 @@ class Page:
 
     def __init__(self, app: ReportApp):
         self.app = app
+        self._doing = ""  # what anyone who asks for something now has to wait for
 
     def load(self) -> Screen:
         return {**self._lists([]), **self.status()}
@@ -34,7 +36,31 @@ class Page:
     def status(self) -> Screen:
         return {"status": show.message(self.app.status())}
 
+    @contextmanager
+    def _busy(self, doing: str) -> Iterator[None]:
+        self._doing = doing
+        try:
+            yield
+        finally:
+            self._doing = ""
+
+    def _waits(self) -> object:
+        return show.message(f"Waiting for {self._doing}. Yours comes next.") if self._doing else gr.skip()
+
+    def ask_waits(self) -> Screen:
+        return {"notice": self._waits()}
+
+    def add_waits(self) -> Screen:
+        return {"add_note": self._waits()}
+
+    def remove_waits(self) -> Screen:
+        return {"remove_note": self._waits()}
+
     def ask(self, question: str, ticked: list[int]) -> Iterator[Screen]:
+        with self._busy("an answer to finish"):
+            yield from self._ask(question, ticked)
+
+    def _ask(self, question: str, ticked: list[int]) -> Iterator[Screen]:
         drawn = False
         for number, view in enumerate(self.app.ask(question, ticked)):
             screen = {"notice": show.notice(view.notice), "ask": gr.update(interactive=not view.busy), "stop": gr.update(interactive=view.busy)}
@@ -54,6 +80,10 @@ class Page:
         self.app.stop()
 
     def add(self, file: str | None, company: str, year: str, ticked: list[int]) -> Iterator[Screen]:
+        with self._busy("a report to be read"):
+            yield from self._add(file, company, year, ticked)
+
+    def _add(self, file: str | None, company: str, year: str, ticked: list[int]) -> Iterator[Screen]:
         if not file:
             yield {"add_note": show.notice("Choose a PDF first.")}
             return
@@ -82,7 +112,8 @@ class Page:
     def remove(self, report_id: int | None, ticked: list[int]) -> Screen:
         report = self._report(report_id)
         if report:
-            self.app.remove(report_id)
+            with self._busy("a report to be removed"):
+                self.app.remove(report_id)
         gone = report and not self._report(report_id)  # if it isn't, the status says why
         return {**self.cancel(), "remove_note": show.message(f"Removed {_name(report)}.") if gone else "", **self._lists(ticked), **self.status(),
                 # The answer on the screen may quote the report
@@ -150,9 +181,14 @@ def build_page(app: ReportApp, copies_sent: bool) -> gr.Blocks:
 
         # One shared lane, so that reading a report and answering never compete for the processor, and never overlap a removal
         lane = {"concurrency_id": "qwen", "concurrency_limit": 1}
-        connect(ask.click, page.ask, [question, reports], **lane)
-        connect(question.submit, page.ask, [question, reports], **lane)
+        # Enter and the button are one event, or using both would ask twice
+        ask_it = partial(gr.on, [ask.click, question.submit], trigger_mode="once")
+        # Each has a partner outside the lane, which says at once if it has to wait
+        connect(ask_it, page.ask_waits, queue=False)
+        connect(ask_it, page.ask, [question, reports], **lane)
+        connect(add.click, page.add_waits, queue=False)
         connect(add.click, page.add, [file, company, year, reports], **lane)
+        connect(remove.click, page.remove_waits, queue=False)
         connect(remove.click, page.remove, [chosen, reports], **lane)
         connect(ask_to_remove.click, page.ask_to_remove, [removable])
         connect(cancel.click, page.cancel)
