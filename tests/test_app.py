@@ -281,6 +281,15 @@ def test_a_question_after_stop_is_answered_normally(ready):
     assert last.text == "High [1]." and last.notice == "" and last.answer.unfinished is None
 
 
+def test_the_next_question_knows_that_qwen_may_still_be_reading(ready):
+    with FakeQwen(words=("High [1].",), first_delay=1) as qwen:
+        app, [older, newer] = ready(qwen)
+        stop_when(app, app.ask(QUESTION, [newer]), lambda view: view.sources)
+        [*_, wrong] = app.ask("", [newer])  # a mistake in between changes nothing
+        after_stop, later = list(app.ask(QUESTION, [newer])), list(app.ask(QUESTION, [newer]))
+    assert not wrong.after_stop and all(view.after_stop for view in after_stop) and not any(view.after_stop for view in later)
+
+
 def test_stop_as_the_reply_ends_does_nothing():
     class Ended:
         def __init__(self, error):

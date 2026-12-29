@@ -84,6 +84,12 @@ def test_waiting_says_how_long_it_usually_takes():
     assert "30 to 35 seconds" in two
 
 
+def test_waiting_after_a_stop_may_take_longer():
+    longer = "It may first finish reading the question you stopped, which can add 25 seconds."
+    assert longer in plain(show.answer(View([ACME], [source(1)], busy=True, after_stop=True), "Q?"))
+    assert longer not in plain(show.answer(View([ACME], [source(1)], busy=True), "Q?"))
+
+
 def test_the_answer_names_what_was_asked_and_searched():
     words = plain(show.answer(answered(searched=(OLDER, ACME)), "Did debt fall?"))
     assert words.startswith("Did debt fall? Searched Acme 2024 and Acme 2025")

@@ -36,7 +36,9 @@ class Stopped(LLMError):
 class StoppableClient(LLMClient):
     """Can be stopped from another thread, even while Qwen is still reading and has sent nothing.
 
-    Hanging up is what makes Qwen stop. It is then free for the next question within a few seconds.
+    Hanging up is what makes Qwen stop. It notices only once it has read the whole prompt, so the next question may have to
+    wait for that. Reading in smaller batches (-b 128) would shorten the wait, but it changed the wording of 2 answers in 20,
+    and the published results were measured without it.
     """
 
     def __init__(self, server_url: str):
@@ -88,6 +90,7 @@ class View:
     answer: Answer | None = None  # once it is finished and checked
     notice: str = ""  # a problem to tell the user about
     busy: bool = False
+    after_stop: bool = False  # the question before this one was stopped, so Qwen may still be reading it
 
 
 class ReportApp:
@@ -95,6 +98,7 @@ class ReportApp:
         self.assistant = Assistant(index, client, traces)
         self.index = index
         self.client = client
+        self._stopped = False  # whether the last question was stopped before its first word
         self._message = ""  # from work in the background, for status()
 
     def reports(self) -> list[Report]:
@@ -170,7 +174,8 @@ class ReportApp:
             return
 
         self.client.restart()
-        view = View(searched, busy=True)
+        view = View(searched, busy=True, after_stop=self._stopped)
+        self._stopped = False
         yield view
         try:
             for part in self.assistant.ask(question.strip(), [report.id for report in searched]):
@@ -182,6 +187,7 @@ class ReportApp:
                     view = replace(view, text=view.text + part)
                 yield view
         except Stopped:
+            self._stopped = bool(view.sources)
             yield replace(view, busy=False, notice=STOPPED)
         except (ReportError, LLMError) as error:
             yield replace(view, busy=False, notice=str(error))

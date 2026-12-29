@@ -42,7 +42,8 @@ def answer(view: View, question: str) -> str:
     elif view.busy and view.sources:
         passages = "1 passage" if len(view.sources) == 1 else f"{len(view.sources)} passages"
         usual = "30 to 35 seconds" if len(view.searched) == 2 else "about 25 seconds"
-        parts.append(f'<p class="reading">Qwen is reading {passages}. Its first words usually take {usual}.</p>')
+        longer = " It may first finish reading the question you stopped, which can add 25 seconds." if view.after_stop else ""
+        parts.append(f'<p class="reading">Qwen is reading {passages}. Its first words usually take {usual}.{longer}</p>')
     if done:
         parts += [f'<p class="warning">{safe(warning)}</p>' for warning in _warnings(done)]
         cited = [source for source in done.sources if source.number in done.checks.cited]

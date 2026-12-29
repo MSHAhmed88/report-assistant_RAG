@@ -117,6 +117,11 @@ This was tried once, on the version just before the final one, and checked again
 - **The second look costs time.** It adds about 2 seconds to most refusals and up to 12 to a few, and can slow the next question too. "First word" counts it, because that is when the reader first sees any of the answer.
 - **The 35-second target is only just met.** In a last check on 8 practice questions, one first word about one report took 36.1 seconds.
 
+## Changed since these tests
+
+Two rare faults in the second look were fixed afterwards. A quote could lose the "not" before "Mr." or "Dr.", and a refusal that mentioned "U.S." got no second look.
+All 128 refusals and 54 second looks saved from the tests and practice runs were put through the old and new code. None came out differently, so the scores stand.
+
 # Part 2: the search
 
 How often does the search find the right page? This part measures only the search, before Qwen is asked.
