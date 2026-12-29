@@ -72,6 +72,7 @@ def build_server(app: ReportApp, copies_sent: bool) -> FastAPI:
                             headers={"X-Content-Type-Options": "nosniff", "Cross-Origin-Resource-Policy": "same-origin"})
 
     return gr.mount_gradio_app(server, build_page(app, copies_sent), path="/", max_file_size=LARGEST_PDF, show_error=False,
+                               run_history=False,  # it would keep questions and answers in the browser, even about removed reports
                                app_kwargs={"docs_url": None, "redoc_url": None, "openapi_url": None}, **LOOKS)
 
 

@@ -58,6 +58,11 @@
 #add-report > .label-wrap, #remove-report > .label-wrap { margin: 0; padding: 9px 10px; border-radius: 10px; font-size: 14px; font-weight: 400; color: var(--ink); }
 #add-report > .label-wrap:hover, #remove-report > .label-wrap:hover { background: var(--hover); }
 #sidebar .accordion .block, #add-report .block, #remove-report .block { padding: 0 10px; overflow: visible !important; }
+#pdf { margin: 0 10px; border: 1px dashed var(--line) !important; border-radius: 10px; }
+#pdf label, #pdf .icon-wrap { font-size: 13px; color: var(--quiet); }
+#sidebar .form { gap: 10px; }
+#sidebar input[type="text"], #sidebar textarea { border: 1px solid var(--line); border-radius: 10px; background: var(--page); }
+#sidebar .notice, #sidebar .html-container p { box-sizing: border-box; }
 #sidebar button.lg { margin: 0 10px; width: calc(100% - 20px); padding: 8px; border: 1px solid var(--line); border-radius: 10px; background: var(--page); color: var(--ink); font-size: 14px; font-weight: 500; }
 #sidebar button.lg:hover { background: var(--hover); }
 #sidebar button:disabled { opacity: .5; }

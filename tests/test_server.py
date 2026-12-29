@@ -62,6 +62,12 @@ def test_there_is_no_api_to_browse(browser, path):
     assert "swagger" not in (reply := browser.get(path)).text.lower() and reply.status_code == 404
 
 
+def test_the_browser_keeps_no_history_of_its_own(browser):
+    """Gradio would keep every question and answer in the browser, where removing a report couldn't delete them."""
+    assert browser.get("/config").json()["run_history"] is False
+    assert browser.get("/gradio_api/runs").status_code == 404
+
+
 @pytest.mark.parametrize("host, status", [("evil.example", 400), ("evil.example:7861", 400), ("localhost:7861", 200), ("127.0.0.1:7861", 200)])
 def test_other_host_names_are_refused(browser, host, status):
     assert browser.get("/", headers={"Host": host}).status_code == status
