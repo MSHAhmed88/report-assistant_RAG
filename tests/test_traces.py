@@ -261,18 +261,19 @@ def test_a_damaged_list_of_deletions_is_explained_once(folder):
 
 def test_only_records_whose_reports_are_all_there_are_kept(folder):
     traces = Traces(folder, None)
-    kept, _, _ = [traces.save(a) for a in (answer(ACME), answer(ACME, OTHER), answer(OTHER))]
+    kept, *_ = [traces.save(a) for a in (answer(ACME), answer(ACME, OTHER), answer(OTHER), refused_early("topic"))]
     traces.keep_only({ACME.id})
     assert saved(folder).keys() == {kept}
 
 
-def test_removing_a_report_deletes_only_the_traces_that_quote_it(folder):
+def test_removing_a_report_deletes_only_the_questions_about_it(folder):
     client = FakeLangfuse()
     traces = Traces(folder, client)
-    acme, other, both, neither = [traces.save(a) for a in (answer(ACME), answer(OTHER), answer(ACME, OTHER), refused_early("topic"))]
+    acme, other, both, early = [traces.save(a) for a in (answer(ACME), answer(OTHER), answer(ACME, OTHER), refused_early("topic"))]
     traces.remove_report(ACME.id)
     assert traces.finish_deleting() is None
-    assert saved(folder).keys() == {other, neither} and set(client.deleted) == {acme, both}
+    # early was refused before any search, so it quotes nothing, but it was still a question about both
+    assert saved(folder).keys() == {other} and set(client.deleted) == {acme, both, early}
     assert not (folder / "to-delete.json").exists()
 
 

@@ -70,7 +70,7 @@ def test_whatever_has_to_wait_says_so(make, name, note):
 
 def test_waiting_for_a_report_to_be_read(make, tmp_path):
     page, _ = make(reports=())
-    adding = page.add(str(make_pdf(tmp_path / "new.pdf", PAGES)), "Acme", "2025", [])
+    adding = page.add(str(make_pdf(tmp_path / "new.pdf", PAGES)), "Acme", "2025")
     next(adding)
     assert "Waiting for a report to be read" in value(page.ask_waits()["notice"])
     list(adding)
@@ -134,19 +134,19 @@ def test_a_removed_report_leaves_the_list_when_it_is_noticed(make):
 def test_adding_clears_the_form_only_when_it_worked(make, tmp_path):
     page, _ = make(reports=())
     file = make_pdf(tmp_path / "new.pdf", PAGES)
-    *_, wrong = page.add(str(file), "Acme", "soon", [])
+    *_, wrong = page.add(str(file), "Acme", "soon")
     assert "such as 2026" in value(wrong["add_note"]) and file.exists() and not {"file", "company", "year"} & set(wrong)
-    first, right = page.add(str(file), "Acme", "2025", [])
+    first, right = page.add(str(file), "Acme", "2025")
     assert "Reading the report" in value(first["add_note"]) and "Added Acme 2025" in value(right["add_note"])
     assert [value(right[part]) for part in ("file", "company", "year")] == [None, "", ""] and not file.exists()
     [(name, id)] = right["reports"]["choices"]
-    assert name == "Acme 2025" and right["reports"]["value"] == [id]  # nothing else was ticked, so it is the obvious choice
+    assert name == "Acme 2025" and right["reports"]["value"] == [id]  # it is the only one, so it is the obvious choice
 
 
 def test_adding_leaves_the_ticks_alone(make, tmp_path):
     """Reading takes a minute, and the user may have ticked something else since."""
-    page, [older] = make(reports=("2024",))
-    *_, screen = page.add(str(make_pdf(tmp_path / "new.pdf", PAGES)), "Acme", "2025", [older])
+    page, _ = make(reports=("2024",))
+    *_, screen = page.add(str(make_pdf(tmp_path / "new.pdf", PAGES)), "Acme", "2025")
     assert len(screen["reports"]["choices"]) == 2 and "value" not in screen["reports"]
 
 
@@ -159,13 +159,13 @@ def test_a_question_that_had_to_wait_does_not_undo_a_tick(make):
 
 def test_adding_without_a_file_is_explained(make):
     page, _ = make(reports=())
-    [screen] = page.add(None, "Acme", "2025", [])
+    [screen] = page.add(None, "Acme", "2025")
     assert "Choose a PDF first." in value(screen["add_note"])
 
 
 def test_the_add_button_waits_while_a_report_is_read(make, tmp_path):
     page, _ = make(reports=())
-    first, last = page.add(str(make_pdf(tmp_path / "new.pdf", PAGES)), "Acme", "2025", [])
+    first, last = page.add(str(make_pdf(tmp_path / "new.pdf", PAGES)), "Acme", "2025")
     assert not first["add"]["interactive"] and last["add"]["interactive"]
 
 
@@ -174,16 +174,25 @@ def test_removing_asks_first_and_names_the_report(make):
     asked = page.ask_to_remove(older)
     assert "Remove Acme 2024?" in value(asked["remove_note"]) and asked["confirm"]["visible"] and asked["chosen"] == older
     assert len(page.app.reports()) == 2
-    done = page.remove(asked["chosen"], [older, newer])
+    done = page.remove(asked["chosen"])
+    lists = page.lists([older, newer])
     assert [report.id for report in page.app.reports()] == [newer] and "Removed Acme 2024." in value(done["remove_note"])
-    assert not done["confirm"]["visible"] and done["reports"]["value"] == [newer] and done["removable"]["choices"] == [("Acme 2025", newer)]
+    assert not done["confirm"]["visible"] and lists["reports"]["value"] == [newer] and lists["removable"]["choices"] == [("Acme 2025", newer)]
     assert value(done["answer"]) == value(done["passages"]) == ""  # they may quote the report
+
+
+def test_a_removal_that_had_to_wait_does_not_undo_a_tick(make):
+    """The ticks are read once the removal is over, not when the button was clicked."""
+    page, _ = make()
+    events = {event.fn.__name__: event for event in build_page(page.app, False).fns.values() if event.fn}
+    assert [part.elem_id for part in events["lists"].inputs] == ["reports"] and events["lists"].trigger_after == events["remove"]._id
+    assert "reports" not in page.remove(None)
 
 
 def test_a_failed_removal_does_not_say_removed(make, monkeypatch):
     page, [acme] = make()
     monkeypatch.setattr(page.app, "remove", lambda _: None)
-    assert "Removed" not in value(page.remove(acme, [acme])["remove_note"])
+    assert "Removed" not in value(page.remove(acme)["remove_note"])
 
 
 def test_nothing_chosen_to_remove(make):

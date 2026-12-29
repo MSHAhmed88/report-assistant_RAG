@@ -31,7 +31,7 @@ class Page:
         self._doing = ""  # what anyone who asks for something now has to wait for
 
     def load(self) -> Screen:
-        return {**self._lists([]), **self.status()}
+        return {**self.lists([]), **self.status()}
 
     def status(self) -> Screen:
         return {"status": show.message(self.app.status())}
@@ -66,7 +66,7 @@ class Page:
             screen = {"notice": show.notice(view.notice), "ask": gr.update(interactive=not view.busy), "stop": gr.update(interactive=view.busy)}
             if not view.searched:  # a mistake, so the last answer stays
                 gone = set(ticked or []) - {report.id for report in self.app.reports()}
-                yield {**screen, **(self._lists(ticked) if gone else {})}
+                yield {**screen, **(self.lists(ticked) if gone else {})}
                 return
             screen["answer"] = show.answer(view, question)
             if number == 0:
@@ -80,11 +80,11 @@ class Page:
     def stop(self) -> None:
         self.app.stop()
 
-    def add(self, file: str | None, company: str, year: str, ticked: list[int]) -> Iterator[Screen]:
+    def add(self, file: str | None, company: str, year: str) -> Iterator[Screen]:
         with self._busy("a report to be read"):
-            yield from self._add(file, company, year, ticked)
+            yield from self._add(file, company, year)
 
-    def _add(self, file: str | None, company: str, year: str, ticked: list[int]) -> Iterator[Screen]:
+    def _add(self, file: str | None, company: str, year: str) -> Iterator[Screen]:
         if not file:
             yield {"add_note": show.notice("Choose a PDF first.")}
             return
@@ -97,8 +97,9 @@ class Page:
             yield {**ready, "add_note": show.notice(str(error))}
             return
         Path(file).unlink(missing_ok=True)  # the page's own copy of the upload. The app has saved another
-        new = [report.id for report in self.app.reports() if report.id not in before]
-        yield {**ready, "add_note": show.message(said), "file": None, "company": "", "year": "", **self._lists(None if ticked else new)}
+        # The first report is ticked for the user. After that the ticks are theirs, and may have changed while this one was read
+        ticks = None if before else [report.id for report in self.app.reports()]
+        yield {**ready, "add_note": show.message(said), "file": None, "company": "", "year": "", **self.lists(ticks)}
 
     def ask_to_remove(self, report_id: int | None) -> Screen:
         report = self._report(report_id)
@@ -110,21 +111,22 @@ class Page:
     def cancel(self) -> Screen:
         return {"remove_note": "", "confirm": gr.update(visible=False), "chosen": None}
 
-    def remove(self, report_id: int | None, ticked: list[int]) -> Screen:
+    def remove(self, report_id: int | None) -> Screen:
+        """The lists are updated right after this, by an event that reads the ticks as they are by then."""
         report = self._report(report_id)
         if report:
             with self._busy("a report to be removed"):
                 self.app.remove(report_id)
         gone = report and not self._report(report_id)  # if it isn't, the status says why
-        return {**self.cancel(), "remove_note": show.message(f"Removed {_name(report)}.") if gone else "", **self._lists(ticked), **self.status(),
+        return {**self.cancel(), "remove_note": show.message(f"Removed {_name(report)}.") if gone else "", **self.status(),
                 # The answer on the screen may quote the report
                 "answer": "", "passages": "", "trace": "", "trace_box": gr.update(visible=False)}
 
     def _report(self, report_id: int | None) -> Report | None:
         return next((report for report in self.app.reports() if report.id == report_id), None)
 
-    def _lists(self, ticked: list[int] | None) -> Screen:
-        """The reports to choose from. With None, the ticks stay as they are: they may have changed while something had to wait."""
+    def lists(self, ticked: list[int] | None) -> Screen:
+        """The reports to choose from. With None, the ticks on the page stay as they are."""
         choices = [(_name(report), report.id) for report in self.app.reports()]
         there = {id for _, id in choices}
         value = {} if ticked is None else {"value": [id for id in ticked if id in there]}
@@ -178,9 +180,9 @@ def build_page(app: ReportApp, copies_sent: bool) -> gr.Blocks:
                  "removable": removable, "remove_note": remove_note, "chosen": chosen, "confirm": confirm, "status": status, "ask": ask,
                  "stop": stop, "notice": notice, "answer": answer, "passages": passages, "trace_box": trace_box, "trace": trace}
 
-        def connect(event: Callable, action: Callable, inputs: list | None = None, **options) -> None:
+        def connect(event: Callable, action: Callable, inputs: list | None = None, **options) -> gr.events.Dependency:
             """Private, because otherwise Gradio offers every button to other programs as well."""
-            event(_with_parts(action, parts), inputs, list(parts.values()), api_visibility="private", show_progress="hidden", **options)
+            return event(_with_parts(action, parts), inputs, list(parts.values()), api_visibility="private", show_progress="hidden", **options)
 
         # One shared lane, so that reading a report and answering never compete for the processor, and never overlap a removal
         lane = {"concurrency_id": "qwen", "concurrency_limit": 1}
@@ -190,9 +192,10 @@ def build_page(app: ReportApp, copies_sent: bool) -> gr.Blocks:
         connect(ask_it, page.ask_waits, queue=False)
         connect(ask_it, page.ask, [question, reports], **lane)
         connect(add.click, page.add_waits, queue=False)
-        connect(add.click, page.add, [file, company, year, reports], **lane)
+        connect(add.click, page.add, [file, company, year], **lane)
         connect(remove.click, page.remove_waits, queue=False)
-        connect(remove.click, page.remove, [chosen, reports], **lane)
+        removed = connect(remove.click, page.remove, [chosen], **lane)
+        connect(removed.then, page.lists, [reports])
         connect(ask_to_remove.click, page.ask_to_remove, [removable])
         connect(cancel.click, page.cancel)
         connect(blocks.load, page.load)

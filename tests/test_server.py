@@ -131,39 +131,34 @@ def test_the_address_is_shown_once_the_page_can_be_opened(monkeypatch):
     said = []
     monkeypatch.setattr("builtins.print", show)
     server.run()
-    assert len(said) == 2 and ADDRESS in said[0] and said[1] == "Closing..."
+    assert len(said) == 2 and ADDRESS in said[0] and said[1].startswith("Closing")
 
 
-ENDLESS = """
-import asyncio, sys
+OPEN_TAB = """
+import sys
+import gradio as gr
 from fastapi import FastAPI
-from fastapi.responses import StreamingResponse
 from rag.server import serve
-app = FastAPI()
-@app.get("/")
-async def words():
-    async def for_ever():
-        while True:
-            yield "word "
-            await asyncio.sleep(0.05)
-    return StreamingResponse(for_ever())
-serve(app, int(sys.argv[1]))
+with gr.Blocks() as page:
+    pass
+serve(gr.mount_gradio_app(FastAPI(), page, path="/"), int(sys.argv[1]))
 """
 
 
 def test_closing_with_a_tab_open_does_not_look_like_a_crash():
     with socket.create_server(("127.0.0.1", 0)) as spare:
         port = spare.getsockname()[1]
-    program = subprocess.Popen([sys.executable, "-c", ENDLESS, str(port)], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+    program = subprocess.Popen([sys.executable, "-c", OPEN_TAB, str(port)], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
     try:
         assert "ready" in program.stdout.readline() and "Ctrl+C" in program.stdout.readline()
-        with requests.get(f"http://127.0.0.1:{port}/", stream=True, timeout=5) as tab:
-            next(tab.iter_content(5))
+        # The connection that Gradio's page keeps open for as long as its tab is
+        with requests.get(f"http://127.0.0.1:{port}/gradio_api/heartbeat/tab", stream=True, timeout=5) as tab:
+            assert tab.raw.read(5)  # not iter_content, which hangs up as soon as it is thrown away
             program.send_signal(signal.SIGINT)  # what Ctrl+C sends
             said, _ = program.communicate(timeout=15)
     finally:
         program.kill()
-    assert program.returncode == 0 and said == "Closing...\n"
+    assert program.returncode == 0 and said == "Closing. If a report is being added, that is finished first.\n"
 
 
 def test_starting_tidies_up_and_closing_sends_what_is_waiting(app, monkeypatch):

@@ -57,7 +57,7 @@ class Server(uvicorn.Server):
             print(f"Report Assistant is ready. Open {ADDRESS}\nTo close it, press Ctrl+C here.", flush=True)
 
     async def shutdown(self, sockets: list[socket.socket] | None = None) -> None:
-        print("Closing...", flush=True)
+        print("Closing. If a report is being added, that is finished first.", flush=True)
         # Any tab that is still open is cut off, and each one would be reported here as if the app had crashed
         logging.getLogger("uvicorn.error").setLevel(logging.CRITICAL)
         await super().shutdown(sockets)

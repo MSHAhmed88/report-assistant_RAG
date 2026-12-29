@@ -65,12 +65,12 @@ class Traces:
         return id
 
     def remove_report(self, report_id: int) -> None:
-        """Delete the records here that quote a report, and note which copies finish_deleting must delete."""
-        self._remove(lambda quoted: report_id in quoted)
+        """Delete the records here of questions about a report, and note which copies finish_deleting must delete."""
+        self._remove(lambda about: report_id in about)
 
     def keep_only(self, report_ids: Collection[int]) -> None:
         """Do the same for every report that is no longer there."""
-        self._remove(lambda quoted: not quoted <= set(report_ids))
+        self._remove(lambda about: not about <= set(report_ids))
 
     def finish_deleting(self) -> str | None:
         """Delete the noted copies from Langfuse. Returns a message if that has to wait, or can't be done.
@@ -108,12 +108,13 @@ class Traces:
                     continue
                 try:
                     trace = json.loads(file.read_text(encoding="utf-8"))
-                    quoted, sent = {hit["report_id"] for hit in trace["found"]}, trace["sent"]
-                except (OSError, ValueError, KeyError, TypeError):  # nobody can tell what it quotes, so it goes too
+                    # Not only the reports it quotes: a question that was refused before any search quotes none
+                    about, sent = {*trace["reports"], *(hit["report_id"] for hit in trace["found"])}, trace["sent"]
+                except (OSError, ValueError, KeyError, TypeError):  # nobody can tell what it is about, so it goes too
                     files.append(file)
                     copies[file.stem] = time.time()
                     continue
-                if unwanted(quoted):
+                if unwanted(about):
                     files.append(file)
                     if sent:
                         copies[file.stem] = sent

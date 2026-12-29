@@ -7,7 +7,7 @@
 Ask questions about company annual reports in plain English, and get answers that link to the exact page they came from.
 If the reports don't contain the answer, the assistant says so.
 
-Qwen and the search run on this PC. Questions, the passages found and answers are also sent to Langfuse Cloud, which is used for testing and traces.
+Qwen and the search run on this PC. With Langfuse keys, questions, the passages found and answers are also sent to Langfuse Cloud, which is used for testing and traces.
 
 **The problem it solves:** annual reports run to hundreds of pages. Analysts, auditors and lawyers need to find facts in them quickly and show where each one came from.
 
