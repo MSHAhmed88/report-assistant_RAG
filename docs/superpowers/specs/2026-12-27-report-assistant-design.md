@@ -47,7 +47,9 @@ sections don't fit in what Qwen can read. If only one report has evidence, the a
 | `rag/vectors.py` | ChromaDB: the embeddings and meaning search |
 | `rag/index.py` | Adds, removes and searches, keeping both databases in step. Nothing outside it knows which databases are used |
 | `rag/answer.py` | Builds the prompt, streams the reply, checks citations |
+| `rag/app.py` | What the page can do: list, add and remove reports, ask, and stop |
 | `rag/page.py` | The Gradio page |
+| `rag/show.py` | Turns answers, passages and traces into safe HTML |
 | `rag/server.py` | The FastAPI app: runs the Gradio page inside it and serves the PDFs that citations open |
 
 - **One program:** FastAPI and Gradio run in the same process, because memory is tight. Only the page and the PDFs are served; there is no
@@ -170,6 +172,15 @@ The user chooses the companies and approves the test questions, because they wil
 3. Code refuses only questions that have nothing to do with the reports. Search scores can't tell when an answer is missing, so Qwen makes every other refusal.
 4. Eight more practice questions with no answer are added, for tuning refusals.
 5. Every figure in an answer is looked for in the passages, and a question can be asked from the command line before the page exists.
+
+## Agreed for stage 3, the page
+
+1. One question at a time, not a chat. Qwen has no room for earlier answers as well as the passages.
+2. One report, or two to compare. Nothing else has been tested.
+3. Removing a report also deletes its copies in Langfuse, if the key allows it. Otherwise the page says that they remain.
+4. Requests from other websites, or under another host name, are refused, because a browser runs those sites on this PC too.
+5. Measured on the page: passages in 0.6 to 1.2 seconds, first word in 21 to 29 seconds for one report and 32 to 38 for two, and the same 10 answers as in the tests, word for word.
+   The very first question after adding six reports took 43 seconds. The app then used less memory after a change, so that Qwen stays loaded.
 
 ## Left to the builder
 

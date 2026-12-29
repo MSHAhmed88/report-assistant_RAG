@@ -1,6 +1,6 @@
 # Report Assistant
 
-**Status:** design approved on 27 December 2026. The search and the answers (tasks F to H) are built and [measured](report-assistant-results.md). The page is not built yet.
+**Status:** design approved on 27 December 2026. The search, the answers and the page (tasks F to I) are built, and the search and answers are [measured](report-assistant-results.md).
 
 ## 1. Overview
 
@@ -90,7 +90,9 @@ report-assistant_RAG/   its own GitHub repo
 │   ├── second_look.py  looks again before a refusal stands
 │   ├── traces.py       a record of each question
 │   ├── ask.py          asking from the command line
+│   ├── app.py          what the page can do: add, remove, ask and stop
 │   ├── page.py         the Gradio page
+│   ├── show.py         answers, passages and traces as HTML
 │   └── server.py       the FastAPI app
 ├── evals/              test questions for retrieval and answers
 └── shared/             Qwen client and speed measurements, copied from Local AI Studio

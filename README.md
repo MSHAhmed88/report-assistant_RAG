@@ -3,10 +3,11 @@
 Ask questions about company annual reports, and get answers with the exact page as evidence, or "The reports don't say".
 It runs on an ordinary 8 GB PC with no graphics card.
 
-**Status: in development.** The search and the written answers are built and measured, and you can ask questions from the command line.
-The page to use it on, with your own reports, comes next.
+![Report Assistant comparing two Microsoft reports. The answer cites page 9 of each, and the passages it was given are listed below](docs/images/page.png)
 
-## Results so far
+Each yellow number opens the PDF at the page it came from. You can add your own reports, ask about one, or compare two.
+
+## Results
 
 **Answers**, marked by a person. The 25 new questions are the fairer test, because they were first used once this version was finished:
 
@@ -30,7 +31,7 @@ Its answers are usually backed by the page they cite, but it still refuses too m
 | **With a re-ranker** | **25** | **8** |
 | Target | 26 | 7 |
 
-A search takes about 0.6 seconds. The first word of an answer usually takes about 25 seconds for one report and 30 to 35 for two. [The full results](docs/report-assistant-results.md) explain
+On the page, the passages appear in about a second. The first word of an answer usually takes 20 to 30 seconds for one report and 30 to 40 for two. [The full results](docs/report-assistant-results.md) explain
 each step, the causes of the misses and the limits of a test this small.
 
 ## How it works
@@ -51,6 +52,7 @@ Question -> keyword search + meaning search -> combined by rank -> best 10 read 
 | Re-ranker | ms-marco-MiniLM-L6-v2 |
 | Running both of those models | ONNX Runtime, on the processor |
 | Written answers | Qwen3.5-2B (Q4_K_M), with llama.cpp |
+| The page | Gradio, inside a FastAPI app that also serves the PDFs |
 | Comparing test runs, and following an answer back to its cause | Langfuse (optional) |
 
 ## Try it
@@ -74,22 +76,7 @@ You need Linux, or Ubuntu under Windows (WSL), with Python 3.12, about 4 GB of d
    ~/report-env/bin/hf download cross-encoder/ms-marco-MiniLM-L6-v2 onnx/model.onnx tokenizer.json --revision 233902d25c440f23af6f7d6e94d2946bac0bee0a
    ```
 
-3. Make a folder for the reports:
-
-   ```bash
-   mkdir -p evals/workspace/documents
-   ```
-
-   Then download the six reports in a browser, from the links in [`evals/reports.toml`](evals/reports.toml). Microsoft's site refuses download tools.
-   Save each one there under its id, for example `nvidia-2026.pdf`. Each file is checked, so you will be told if any are missing or different.
-
-4. Build the index. This took 5 to 10 minutes on the PC used here:
-
-   ```bash
-   ~/report-env/bin/python -m evals.build_index
-   ```
-
-5. Install [llama.cpp](https://github.com/ggml-org/llama.cpp), which runs the language model. The results here were made with commit `4b98ab805`:
+3. Install [llama.cpp](https://github.com/ggml-org/llama.cpp), which runs the language model. The results here were made with commit `4b98ab805`:
 
    ```bash
    sudo apt install -y build-essential cmake libssl-dev
@@ -99,27 +86,41 @@ You need Linux, or Ubuntu under Windows (WSL), with Python 3.12, about 4 GB of d
    cmake --build ~/llama.cpp/build --target llama-server -j 2
    ```
 
-6. Download Qwen (about 1.3 GB). When it says that it is listening, press Ctrl+C:
+4. Download Qwen (about 1.3 GB). When it says that it is listening, press Ctrl+C:
 
    ```bash
    ~/llama.cpp/build/bin/llama-server --no-mmproj -hf "unsloth/Qwen3.5-2B-GGUF:Q4_K_M" --port 8081 -c 2048 --cache-ram 0
    ```
 
-7. Ask a question about one report, or compare two:
+5. Start Report Assistant, then open <http://localhost:7861>:
 
    ```bash
-   bash scripts/ask.sh "How many programmers use Nvidia's software tools?" nvidia-2025
-   bash scripts/ask.sh "How did gaming revenue change?" nvidia-2025 nvidia-2026
-   bash scripts/ask.sh --list
+   bash scripts/start_app.sh
    ```
 
-   You see the passages it found, then the answer, then a link to each page it cites. Check that page before relying on an answer.
+   Open "Add a report", choose a PDF, and type the company and year. 130 pages take a little over a minute. The reports used here are
+   linked in [`evals/reports.toml`](evals/reports.toml). Reports that are only pictures of text can't be searched.
+
+To close it, press Ctrl+C in the terminal.
+
+**Your data.** Only this PC can open the page. Your reports and a record of your questions are kept in `~/report-assistant-data`. Removing a report on the page also deletes
+the saved questions about it. To delete everything, close the app and delete that folder. If you use Langfuse, delete the copies there too.
 
 ## Repeat the results
 
-After the steps above, this runs the search test, which takes a few minutes:
+The tests use their own index, separate from the page's. First make a folder for the six reports:
 
 ```bash
+mkdir -p evals/workspace/documents
+```
+
+Download them in a browser, from the links in [`evals/reports.toml`](evals/reports.toml). Microsoft's site refuses download tools.
+Save each one there under its id, for example `nvidia-2026.pdf`. Each file is checked, so you will be told if any are missing or different.
+
+Then build the index, which took 5 to 10 minutes on the PC used here, and run the search test, which takes a few minutes:
+
+```bash
+~/report-env/bin/python -m evals.build_index
 bash scripts/run_retrieval_eval.sh
 ```
 
@@ -130,12 +131,21 @@ bash scripts/run_answers_eval.sh --split test
 bash scripts/mark_answers.sh evals/results/answers-test-DATE.json
 ```
 
+You can also ask these six reports a question from the command line:
+
+```bash
+bash scripts/ask.sh "How many programmers use Nvidia's software tools?" nvidia-2025
+bash scripts/ask.sh "How did gaming revenue change?" nvidia-2025 nvidia-2026
+bash scripts/ask.sh --list
+```
+
 To run the code's own tests, use `~/report-env/bin/python -m pytest`. They don't need the reports or Qwen.
 
 ## Langfuse (optional)
 
 Every test run, and a record of every question you ask, is saved on your PC. To compare runs side by side and see each step of an answer in
-[Langfuse](https://langfuse.com), copy `.env.example` to `.env` and fill in your project's two keys. Your questions, the passages found and the answers
+[Langfuse](https://langfuse.com), copy `.env.example` to `.env` and fill in your project's two keys. Choose keys with full access, or removing a report
+can't delete its copies there, and the page will say so. Your questions, the passages found and the answers
 are then sent to Langfuse as well. So are the results of each search test, with the agreed pages and short quotes. Answers you have marked are only sent
 if you run `~/report-env/bin/python -m evals.langfuse_copy FILE`. Without keys nothing is sent, and everything else works the same.
 
@@ -154,4 +164,4 @@ the search brought a passage about suppliers and data security, so Qwen never sa
 - [Results of the answers and the search](docs/report-assistant-results.md)
 - [What it will do, and why](docs/brief.md)
 - [Design](docs/superpowers/specs/2026-12-27-report-assistant-design.md)
-- Build plans: [the search](docs/superpowers/plans/2026-12-27-report-assistant-1-search.md) and [the answers](docs/superpowers/plans/2026-12-27-report-assistant-2-answers.md)
+- Build plans: [the search](docs/superpowers/plans/2026-12-27-report-assistant-1-search.md), [the answers](docs/superpowers/plans/2026-12-27-report-assistant-2-answers.md) and [the page](docs/superpowers/plans/2026-12-29-report-assistant-3-page.md)
