@@ -65,7 +65,8 @@ class Page:
         for number, view in enumerate(self.app.ask(question, ticked)):
             screen = {"notice": show.notice(view.notice), "ask": gr.update(interactive=not view.busy), "stop": gr.update(interactive=view.busy)}
             if not view.searched:  # a mistake, so the last answer stays
-                yield {**screen, **self._lists(ticked)}
+                gone = set(ticked or []) - {report.id for report in self.app.reports()}
+                yield {**screen, **(self._lists(ticked) if gone else {})}
                 return
             screen["answer"] = show.answer(view, question)
             if number == 0:
@@ -97,7 +98,7 @@ class Page:
             return
         Path(file).unlink(missing_ok=True)  # the page's own copy of the upload. The app has saved another
         new = [report.id for report in self.app.reports() if report.id not in before]
-        yield {**ready, "add_note": show.message(said), "file": None, "company": "", "year": "", **self._lists(ticked or new)}
+        yield {**ready, "add_note": show.message(said), "file": None, "company": "", "year": "", **self._lists(None if ticked else new)}
 
     def ask_to_remove(self, report_id: int | None) -> Screen:
         report = self._report(report_id)
@@ -122,10 +123,12 @@ class Page:
     def _report(self, report_id: int | None) -> Report | None:
         return next((report for report in self.app.reports() if report.id == report_id), None)
 
-    def _lists(self, ticked: list[int]) -> Screen:
+    def _lists(self, ticked: list[int] | None) -> Screen:
+        """The reports to choose from. With None, the ticks stay as they are: they may have changed while something had to wait."""
         choices = [(_name(report), report.id) for report in self.app.reports()]
         there = {id for _, id in choices}
-        return {"reports": gr.update(choices=choices, value=[id for id in ticked or [] if id in there], visible=bool(choices)),
+        value = {} if ticked is None else {"value": [id for id in ticked if id in there]}
+        return {"reports": gr.update(choices=choices, visible=bool(choices), **value),
                 "removable": gr.update(choices=choices, value=None),
                 "hint": "" if choices else show.message("Add a report to begin.")}
 

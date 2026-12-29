@@ -143,10 +143,18 @@ def test_adding_clears_the_form_only_when_it_worked(make, tmp_path):
     assert name == "Acme 2025" and right["reports"]["value"] == [id]  # nothing else was ticked, so it is the obvious choice
 
 
-def test_adding_keeps_what_was_ticked(make, tmp_path):
+def test_adding_leaves_the_ticks_alone(make, tmp_path):
+    """Reading takes a minute, and the user may have ticked something else since."""
     page, [older] = make(reports=("2024",))
     *_, screen = page.add(str(make_pdf(tmp_path / "new.pdf", PAGES)), "Acme", "2025", [older])
-    assert screen["reports"]["value"] == [older]
+    assert len(screen["reports"]["choices"]) == 2 and "value" not in screen["reports"]
+
+
+def test_a_question_that_had_to_wait_does_not_undo_a_tick(make):
+    """It was asked while the first report was being read. That report was ticked when it was ready."""
+    page, _ = make()
+    [screen] = page.ask(QUESTION, [])
+    assert "Tick a report first." in value(screen["notice"]) and "reports" not in screen
 
 
 def test_adding_without_a_file_is_explained(make):
