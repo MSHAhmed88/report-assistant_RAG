@@ -41,7 +41,7 @@ def answer(view: View, question: str) -> str:
         parts.append('<div class="answer">' + "".join(f"<p>{_with_links(line, sources)}</p>" for line in view.text.splitlines() if line.strip()) + "</div>")
     elif view.busy and view.sources:
         passages = "1 passage" if len(view.sources) == 1 else f"{len(view.sources)} passages"
-        usual = "30 to 35 seconds" if len(view.searched) == 2 else "about 25 seconds"
+        usual = "30 to 40 seconds" if len(view.searched) == 2 else "20 to 30 seconds"
         longer = " It may first finish reading the question you stopped, which can add 25 seconds." if view.after_stop else ""
         parts.append(f'<p class="reading">Qwen is reading {passages}. Its first words usually take {usual}.{longer}</p>')
     if done:

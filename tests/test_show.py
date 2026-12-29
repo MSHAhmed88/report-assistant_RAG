@@ -83,9 +83,9 @@ def test_a_long_passage_starts_shortened_and_can_be_opened():
 def test_waiting_says_how_long_it_usually_takes():
     assert "Searching Acme 2025" in plain(show.answer(View([ACME], busy=True), "Q?"))
     one = plain(show.answer(View([ACME], [source(1), source(2), source(3)], busy=True), "Q?"))
-    assert "Qwen is reading 3 passages" in one and "about 25 seconds" in one
+    assert "Qwen is reading 3 passages" in one and "20 to 30 seconds" in one
     two = plain(show.answer(View([OLDER, ACME], [source(1), source(2)], busy=True), "Q?"))
-    assert "30 to 35 seconds" in two
+    assert "30 to 40 seconds" in two
 
 
 def test_waiting_after_a_stop_may_take_longer():
