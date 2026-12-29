@@ -66,6 +66,10 @@ def test_the_printed_page_number_is_shown_when_it_differs(label, name):
     assert "printed" in name or "printed" not in show.passages([source(1, label=label)])
 
 
+def test_stopping_does_not_look_like_a_problem():
+    assert "alert" not in show.notice("Stopped.") and "alert" in show.notice("Tick a report first.") and show.notice("") == ""
+
+
 def test_a_long_passage_starts_shortened_and_can_be_opened():
     long = "Debt fell. " + "word " * 200 + "the very end."
     shown = show.passages([source(1), source(2, long)])

@@ -1,12 +1,14 @@
 import socket
 
 import pytest
+import uvicorn
+from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 from rag.app import ReportApp, StoppableClient
 from rag.index import ReportIndex
 from rag.ingest import ReportError
-from rag.server import ADDRESS, build_server, check_port, lock, open_app
+from rag.server import ADDRESS, Server, build_server, check_port, lock, open_app
 from rag.traces import Traces
 from tests.fake_embedder import FakeEmbedder
 from tests.fake_reranker import FakeReranker
@@ -111,10 +113,25 @@ def test_opening_empties_the_uploads_and_keeps_the_reports(tmp_path, monkeypatch
     assert [report.company for report in open_app(tmp_path, None, FakeEmbedder(), FakeReranker()).reports()] == ["Acme"]
 
 
-def test_starting_tidies_up_and_closing_sends_what_is_waiting(app, monkeypatch, capsys):
+def test_the_address_is_shown_once_the_page_can_be_opened(monkeypatch):
+    with socket.create_server(("127.0.0.1", 0)) as spare:
+        port = spare.getsockname()[1]
+    server = Server(uvicorn.Config(FastAPI(), host="127.0.0.1", port=port, log_level="warning"))
+
+    def show(text, **_):
+        socket.create_connection(("127.0.0.1", port), timeout=2).close()  # fails if nothing is listening yet
+        said.append(text)
+        server.should_exit = True
+    said = []
+    monkeypatch.setattr("builtins.print", show)
+    server.run()
+    assert len(said) == 1 and ADDRESS in said[0]
+
+
+def test_starting_tidies_up_and_closing_sends_what_is_waiting(app, monkeypatch):
     langfuse, tidied = SlowLangfuse(), []
     app.assistant.traces.client = langfuse
     monkeypatch.setattr(app, "tidy_up", lambda: tidied.append(True))
     with TestClient(build_server(app, True), base_url="http://localhost:7861"):
-        assert tidied and langfuse.flushed == 0 and ADDRESS in capsys.readouterr().out
+        assert tidied and langfuse.flushed == 0
     assert langfuse.flushed == 1

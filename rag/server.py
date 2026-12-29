@@ -49,11 +49,17 @@ class SamePageOnly:
         await self.app(scope, receive, send)
 
 
+class Server(uvicorn.Server):
+    async def startup(self, sockets: list[socket.socket] | None = None) -> None:
+        await super().startup(sockets)
+        if self.started:  # only now can a browser reach it
+            print(f"Report Assistant is ready. Open {ADDRESS}\nTo close it, press Ctrl+C here.", flush=True)
+
+
 def build_server(app: ReportApp, copies_sent: bool) -> FastAPI:
     @asynccontextmanager
     async def running(_: FastAPI):
         app.tidy_up()
-        print(f"Report Assistant is ready. Open {ADDRESS}\nTo close it, press Ctrl+C here.", flush=True)
         yield
         app.close()
 
@@ -124,7 +130,8 @@ def main() -> None:
         raise SystemExit(str(error)) from None
     with held:
         # Without the limit, closing would wait for every browser tab that is still open
-        uvicorn.run(build_server(app, langfuse is not None), host=HOST, port=PORT, log_level="warning", timeout_graceful_shutdown=2)
+        Server(uvicorn.Config(build_server(app, langfuse is not None), host=HOST, port=PORT, log_level="warning",
+                              timeout_graceful_shutdown=2)).run()
 
 
 if __name__ == "__main__":

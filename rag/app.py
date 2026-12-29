@@ -20,6 +20,7 @@ from rag.keywords import Report
 from rag.traces import Traces
 from shared.llm_client import LLMClient, LLMError
 
+STOPPED = "Stopped."
 MOST = 2  # one report, or two to compare, because nothing else has been tested
 FIRST_YEAR = 1900
 log = logging.getLogger(__name__)
@@ -181,7 +182,7 @@ class ReportApp:
                     view = replace(view, text=view.text + part)
                 yield view
         except Stopped:
-            yield replace(view, busy=False, notice="Stopped.")
+            yield replace(view, busy=False, notice=STOPPED)
         except (ReportError, LLMError) as error:
             yield replace(view, busy=False, notice=str(error))
         except Exception:  # a fault here must not leave the page waiting for ever

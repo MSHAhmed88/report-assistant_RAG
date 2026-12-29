@@ -7,7 +7,7 @@ import re
 import textwrap
 
 from rag.answer import CITATION, CLOSE_ENOUGH, Answer, Source
-from rag.app import View
+from rag.app import STOPPED, View
 from rag.keywords import Hit, Report
 from rag.second_look import SURE_ENOUGH, SecondLook
 
@@ -20,6 +20,8 @@ def safe(text: object) -> str:
 
 
 def notice(text: str) -> str:
+    if text == STOPPED:  # what the user asked for, not a problem
+        return f'<p class="quiet">{STOPPED}</p>'
     return f'<p class="notice" role="alert">{safe(text)}</p>' if text else ""
 
 
