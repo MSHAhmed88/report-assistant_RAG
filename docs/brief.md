@@ -1,6 +1,6 @@
 # Report Assistant
 
-**Status:** design approved on 27 December 2026. The search (tasks F and G) is built and [measured](report-assistant-results.md). Answers and the page are not built yet.
+**Status:** design approved on 27 December 2026. The search and the answers (tasks F to H) are built and [measured](report-assistant-results.md). The page is not built yet.
 
 ## 1. Overview
 
@@ -87,6 +87,9 @@ report-assistant_RAG/   its own GitHub repo
 │   ├── vectors.py      ChromaDB: embeddings and meaning search
 │   ├── index.py        keeps the two in step, and combines their results
 │   ├── answer.py       prompt, reply and citation check
+│   ├── second_look.py  looks again before a refusal stands
+│   ├── traces.py       a record of each question
+│   ├── ask.py          asking from the command line
 │   ├── page.py         the Gradio page
 │   └── server.py       the FastAPI app
 ├── evals/              test questions for retrieval and answers
