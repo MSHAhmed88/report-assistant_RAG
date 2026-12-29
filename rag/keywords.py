@@ -112,6 +112,10 @@ class PassageStore:
         return [Report(*row) for row in
                 self._read("SELECT id, company, year, pages, passages FROM reports ORDER BY company, year, id")]
 
+    def pages_with_text(self, report_id: int) -> int:
+        """How many of a report's pages can be searched."""
+        return self._read("SELECT COUNT(DISTINCT page) FROM passages WHERE report_id = ?", (report_id,))[0][0]
+
     def find_copy(self, sha256: str) -> Report | None:
         """The report already added from an identical PDF, if there is one."""
         rows = self._read("SELECT id, company, year, pages, passages FROM reports WHERE sha256 = ?", (sha256,))
