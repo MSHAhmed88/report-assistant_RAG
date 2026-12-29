@@ -14,13 +14,13 @@ class FakeIndex:
     """Finds the same passages for every question. score is what the re-ranker would give the best one."""
 
     def __init__(self, folder, score=5.0):
-        self.folder, self.score = folder / "index-abc-1", score
+        self.folder, self.score, self.more = folder / "index-abc-1", score, ""
 
     def reports(self):
         return [NVIDIA, MICROSOFT]
 
     def search(self, question, report_ids, limit):
-        return [Hit(id * 10 + n, id, 20 + n, None, f"Passage {n} of report {id} is about factories.", self.score - n)
+        return [Hit(id * 10 + n, id, 20 + n, None, f"Passage {n} of report {id} is about factories." + self.more, self.score - n)
                 for id in report_ids for n in range(3)]
 
 
@@ -96,6 +96,26 @@ def test_figures_that_are_in_no_passage_are_pointed_out(app, capsys):
     assert "47" in capsys.readouterr().out.split("not in the passages in this form")[1]
 
 
+def test_an_answer_from_the_second_look_is_shown_with_its_page(app, capsys):
+    app.run("What is passage 1 about?", "nvidia-2026", words=("The reports don't say.",), later=("Passage 1 of report 1 is about factories.",), yes=0.9)
+    shown = capsys.readouterr().out
+    assert 'The Nvidia 2026 report says: "Passage 1 of report 1 is about factories." [2]' in shown
+    assert "[2] Nvidia 2026, page 21" in shown[shown.index("Evidence"):]
+
+
+def test_the_answer_is_shown_while_it_is_written(app, monkeypatch):
+    printed = []
+    monkeypatch.setattr("builtins.print", lambda *words, **_: printed.append(" ".join(map(str, words))))
+    app.run("Where are the factories?", "nvidia-2026", words=("They are", " in", " Taiwan.", " [1]"))
+    assert " Taiwan." in printed
+
+
+def test_a_passage_that_qwen_had_no_room_for_is_named(app, capsys):
+    app.index.more = " and more" * 300
+    app.run("Where are the factories?", "nvidia-2026", words=("In Taiwan. [1]",))
+    assert "There was no room for [3], so Qwen did not read it." in capsys.readouterr().out
+
+
 def test_an_answer_that_stopped_early_says_why(app, capsys):
     app.run("Where are the factories?", "nvidia-2026", words=("In Tai",), finish="length")
     assert "the end is missing" in capsys.readouterr().out
@@ -137,6 +157,14 @@ def test_it_says_when_a_copy_goes_to_langfuse_and_waits_for_it(app, monkeypatch,
     app.run("Where are the factories?", "nvidia-2026", words=("In Taiwan. [1]",))
     shown = capsys.readouterr().out
     assert shown.index("sent to Langfuse") < shown.index("In Taiwan.")  # said before it happens
+    assert app.langfuse.flushed
+
+
+def test_a_question_that_fails_still_waits_for_langfuse(app):
+    """An earlier step may have been queued."""
+    app.langfuse = FakeLangfuse()
+    with pytest.raises(SystemExit):
+        app.run("Where are the factories?", "nvidia-2026", mode="stream_error", words=())
     assert app.langfuse.flushed
 
 

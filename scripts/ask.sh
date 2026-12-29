@@ -8,7 +8,7 @@
 # To ask several questions without waiting for Qwen to start each time, leave scripts/start_qwen.sh running in another window.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-if [[ " $* " != *" --list "* && " $* " != *" -h "* && " $* " != *" --help "* ]]; then
+if [[ "${1:-}" != --list && "${1:-}" != -h && "${1:-}" != --help ]]; then
     ~/report-env/bin/python -m rag.ask --check "$@"  # a mistake is explained at once
     source scripts/qwen_if_needed.sh
 fi

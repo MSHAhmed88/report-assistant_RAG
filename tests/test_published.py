@@ -131,3 +131,54 @@ def test_published_answers_are_complete_marked_and_short(file, split):
 def test_the_marks_that_were_changed_are_shown_with_the_first_ones():
     changed = [a for a in answers_of("answers-1-first-version") if "first_marks" in a]
     assert [(a["first_marks"]["correct"], a["marks"]["correct"]) for a in changed] == [("yes", "partly")] * 3
+
+
+def test_correct_answers_about_one_report_and_two():
+    for column, file in enumerate(ANSWER_RUNS, start=1):
+        for name, kind in (("Questions about one report", "single"), ("Comparisons of two reports", "comparison")):
+            asked = [a for a in answers_of(file) if a["kind"] == kind]
+            correct = sum(a.get("marks", {}).get("correct") == "yes" for a in asked)
+            assert rows(RESULTS_PAGE, name)[0][column] == f"{correct} of {len(asked)}", (file, name)
+
+
+def text_of(page):
+    """The words of a page, without line ends or bold marks."""
+    return " ".join(page.read_text(encoding="utf-8").replace("**", "").split())
+
+
+def test_what_the_page_says_about_the_second_look():
+    text, looked = text_of(RESULTS_PAGE), []
+    for file, support in (("answers", "{} of {} (78%)"), ("answers-new-questions", "{} of {} (92%)")):
+        given = [a for a in answers_of(file) if was_answered(a)]
+        looked.append([a for a in given if a["second_look"]])
+        others = [a for a in given if not a["second_look"]]
+        supported = sum(a["marks"]["supported"] == "yes" for a in others)
+        assert f"{supported / len(others):.0%}" in support
+        assert support.format(supported, len(others)) in text
+    right = [sum(a["marks"].get("correct") == "yes" for a in answers) for answers in looked]
+    assert (right, [len(answers) for answers in looked]) == ([3, 2], [3, 4])
+    assert "On the 50 questions, all 3 were right." in text and "On the 25 new questions, 2 were right and 2 were wrong." in text
+    looks = [a["second_look"] for file in ("answers", "answers-new-questions") for a in answers_of(file) if a["second_look"]]
+    repeated = sum(look["copied"].lower().startswith(("the reports don't say", "the reports do not say")) for look in looks)
+    assert f"In {repeated} of {len(looks)} second looks" in text
+
+
+def test_the_search_on_the_new_questions():
+    asked = answers_of("answers-new-questions")
+    found = {kind: (sum(bool(a["had_page"]) for a in asked if a["kind"] == kind), sum(a["kind"] == kind for a in asked))
+             for kind in ("single", "comparison")}
+    assert "right page for {} of {} about one report but only {} of {} comparisons".format(
+        *found["single"], *found["comparison"]) in text_of(RESULTS_PAGE)
+
+
+def test_the_first_marks_of_the_first_version():
+    marks = [a.get("first_marks") or a.get("marks", {}) for a in answers_of("answers-1-first-version") if was_answered(a)]
+    correct, supported = (sum(m.get(name) == "yes" for m in marks) for name in ("correct", "supported"))
+    assert f"the first version had {correct} correct, and {supported} of {len(marks)} supported" in text_of(RESULTS_PAGE)
+
+
+def test_the_question_that_code_refused_too_soon():
+    [refused] = [a for a in answers_of("answers") if a["id"] == "nv24-equipment-life"]
+    pages = {page for q in load_questions(split="test") if q.id == refused["id"] for e in q.expected for page in e.pages}
+    best, right = refused["found"][0]["score"], max(hit["score"] for hit in refused["found"] if hit["page"] in pages)
+    assert f"scored only {right:.2f}. The best passage scored {best:.2f}" in text_of(RESULTS_PAGE)

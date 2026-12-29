@@ -17,7 +17,8 @@ The page to use it on, with your own reports, comes next.
 | Refused, when the reports don't have the answer | 90% | 10 of 10 | 4 of 5 (80%) |
 | The cited passage supports the answer | 80% | 21 of 26 (81%) | 15 of 16 (94%) |
 
-Its answers are usually backed by the page they cite, but it still refuses too many questions that it could answer.
+Its answers are usually backed by the page they cite, but it still refuses too many questions that it could answer. It is weakest at comparing two reports:
+3 of 10 were correct on the 50 questions, and 3 of 6 on the new ones.
 
 **Search**, on the same 50 questions (10 of them have no answer, so they are not counted here):
 
@@ -29,7 +30,7 @@ Its answers are usually backed by the page they cite, but it still refuses too m
 | **With a re-ranker** | **25** | **8** |
 | Target | 26 | 7 |
 
-A search takes about 0.6 seconds, and the first word of an answer usually takes 25 to 35. [The full results](docs/report-assistant-results.md) explain
+A search takes about 0.6 seconds. The first word of an answer usually takes about 25 seconds for one report and 30 to 35 for two. [The full results](docs/report-assistant-results.md) explain
 each step, the causes of the misses and the limits of a test this small.
 
 ## How it works
@@ -59,6 +60,7 @@ You need Linux, or Ubuntu under Windows (WSL), with Python 3.12, about 4 GB of d
 1. Get the code and install it:
 
    ```bash
+   sudo apt update && sudo apt install -y git curl python3-venv
    git clone https://github.com/MSHAhmed88/report-assistant_RAG.git
    cd report-assistant_RAG
    python3 -m venv ~/report-env
@@ -90,10 +92,10 @@ You need Linux, or Ubuntu under Windows (WSL), with Python 3.12, about 4 GB of d
 5. Install [llama.cpp](https://github.com/ggml-org/llama.cpp), which runs the language model. The results here were made with commit `4b98ab805`:
 
    ```bash
-   sudo apt install -y git build-essential cmake libssl-dev
+   sudo apt install -y build-essential cmake libssl-dev
    git clone https://github.com/ggml-org/llama.cpp.git ~/llama.cpp
    git -C ~/llama.cpp checkout 4b98ab805
-   cmake -S ~/llama.cpp -B ~/llama.cpp/build -DCMAKE_BUILD_TYPE=Release
+   cmake -S ~/llama.cpp -B ~/llama.cpp/build -DCMAKE_BUILD_TYPE=Release -DLLAMA_USE_PREBUILT_UI=OFF
    cmake --build ~/llama.cpp/build --target llama-server -j 2
    ```
 
@@ -134,7 +136,18 @@ To run the code's own tests, use `~/report-env/bin/python -m pytest`. They don't
 
 Every test run, and a record of every question you ask, is saved on your PC. To compare runs side by side and see each step of an answer in
 [Langfuse](https://langfuse.com), copy `.env.example` to `.env` and fill in your project's two keys. Your questions, the passages found and the answers
-are then sent to Langfuse as well. Without keys nothing is sent, and everything else works the same.
+are then sent to Langfuse as well. So are the results of each search test, with the agreed pages and short quotes. Answers you have marked are only sent
+if you run `~/report-env/bin/python -m evals.langfuse_copy FILE`. Without keys nothing is sent, and everything else works the same.
+
+**Two versions side by side.** These are averages over the answers given: "correct" went from 0.75 (18 of 24 answers) to 0.81 (21 of 26). Counted over all 40 questions
+that have an answer, that is 45% and 53%.
+
+![Langfuse comparing the first version with the final one on the same 50 questions](docs/images/langfuse-runs.png)
+
+**A wrong refusal, followed to its cause.** Asked what could happen if Nvidia's suppliers can't make enough chips, the app said "The reports don't say". The trace shows why:
+the search brought a passage about suppliers and data security, so Qwen never saw pages 15 and 18, which have the answer.
+
+![Langfuse showing the passages that Qwen was given for this question](docs/images/langfuse-trace.png)
 
 ## More
 

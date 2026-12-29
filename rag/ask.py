@@ -65,6 +65,8 @@ def _finish(answer: "Answer", shown: str, links: dict[int, str]) -> None:
         print()
     else:  # what is already on the screen can't be taken back
         print(f"\n\nThe same answer, with wrong citations removed:\n\n{answer.text}")
+    if answer.dropped:
+        print(f"\nThere was no room for {', '.join(f'[{source.number}]' for source in answer.dropped)}, so Qwen did not read it.")
     if answer.unfinished:
         print(f"\n{answer.unfinished}")
     if answer.checks.figures_not_found:

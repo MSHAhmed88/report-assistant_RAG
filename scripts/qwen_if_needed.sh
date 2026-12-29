@@ -11,4 +11,5 @@ if ! ready; then
         kill -0 "$qwen" 2> /dev/null || { tail -5 /tmp/report-assistant-qwen.log; exit 1; }
         sleep 1
     done
+    ready || { echo "Qwen took too long to start:"; tail -5 /tmp/report-assistant-qwen.log; exit 1; }
 fi
